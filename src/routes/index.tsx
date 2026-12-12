@@ -12,7 +12,7 @@ import { songToServiceItem, type Song } from "@/lib/song-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { usePresentationState } from "@/hooks/use-presentation-state";
 
-const title = "Vespers — Church Presentation Software";
+const title = "Orion Worship — Church Presentation Software";
 const description =
   "Run your worship service from one screen: song lists and playlists, slides and media, and a live monitor output for lyrics, scripture and sermon notes.";
 

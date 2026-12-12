@@ -10,9 +10,14 @@ import { expect, test } from "@playwright/test";
 test.describe("route smoke tests", () => {
   test("workspace (/) renders the toolbar and Present button", async ({ page }) => {
     await page.goto("/");
-    // The toolbar's Present button is the primary CTA — if it renders, the
-    // workspace shell mounted successfully.
-    await expect(page.getByRole("button", { name: /present/i })).toBeVisible({ timeout: 15000 });
+    // The toolbar's "Present" button is the primary CTA — if it renders, the
+    // workspace shell mounted successfully. Use exact match to distinguish
+    // from the "Present window" button next to it.
+    await expect(page.getByRole("button", { name: "Present", exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+    // The present-window button should also be present.
+    await expect(page.getByRole("button", { name: /present window/i })).toBeVisible();
   });
 
   test("song library (/library/songs) renders the catalogue", async ({ page }) => {

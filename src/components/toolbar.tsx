@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Music2,
   Search,
+  ExternalLink,
 } from "lucide-react";
 
 export type TabId = "screens" | "layout" | "help" | "account";
@@ -35,9 +36,11 @@ export function Toolbar({ active, onSelect, onPresent, onResetPlan, onOpenLibrar
       {/* Brand */}
       <div className="flex items-center gap-2 px-2">
         <div className="grid size-6 place-items-center rounded bg-beam font-serif text-xs font-bold text-beam-foreground">
-          V
+          O
         </div>
-        <span className="hidden text-[13px] font-semibold tracking-tight sm:inline">Vespers</span>
+        <span className="hidden text-[13px] font-semibold tracking-tight sm:inline">
+          Orion Worship
+        </span>
       </div>
 
       <div className="mx-1 h-5 w-px bg-hairline" />
@@ -105,6 +108,15 @@ export function Toolbar({ active, onSelect, onPresent, onResetPlan, onOpenLibrar
             <span className="hidden xl:inline">Reset</span>
           </button>
         )}
+
+        <button
+          onClick={() => window.open("/present", "_blank", "noopener")}
+          title="Open present window (for projector / second monitor)"
+          className="inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-panel-raised/60 hover:text-foreground"
+        >
+          <ExternalLink className="size-3.5" />
+          <span className="hidden xl:inline">Present window</span>
+        </button>
 
         <button
           onClick={onPresent}
