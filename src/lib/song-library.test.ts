@@ -65,7 +65,10 @@ describe("songToSlides", () => {
   });
 
   it("falls back to author when copyright is absent", () => {
-    const noCopyright = { ...sampleSong, copyright: undefined } as Song;
+    // Omit copyright entirely (exactOptionalPropertyTypes forbids
+    // explicitly setting it to undefined).
+    const { copyright: _omit, ...noCopyright } = sampleSong;
+    void _omit;
     const slides = songToSlides(noCopyright);
     expect(slides[0]?.attribution).toBe("Test Author");
   });

@@ -26,7 +26,7 @@ function ServiceItemRoute() {
   const { items } = useServicePlan();
 
   const item = useMemo(() => items.find((it) => it.id === id), [items, id]);
-  const activeMedia = useMemo(() => mediaItems.find((m) => m.id === "md-1") ?? mediaItems[0], []);
+  const activeMedia = useMemo(() => mediaItems.find((m) => m.id === "md-1") ?? mediaItems[0]!, []);
 
   if (!item) {
     return (
