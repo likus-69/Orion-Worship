@@ -10,33 +10,81 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PresentRouteImport } from './routes/present'
+import { Route as LibraryScriptureRouteImport } from './routes/library.scripture'
+import { Route as LibrarySongsRouteImport } from './routes/library.songs'
+import { Route as ServicesIdRouteImport } from './routes/services.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PresentRoute = PresentRouteImport.update({
+  id: '/present',
+  path: '/present',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibraryScriptureRoute = LibraryScriptureRouteImport.update({
+  id: '/library/scripture',
+  path: '/library/scripture',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LibrarySongsRoute = LibrarySongsRouteImport.update({
+  id: '/library/songs',
+  path: '/library/songs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ServicesIdRoute = ServicesIdRouteImport.update({
+  id: '/services/$id',
+  path: '/services/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/present': typeof PresentRoute
+  '/library/scripture': typeof LibraryScriptureRoute
+  '/library/songs': typeof LibrarySongsRoute
+  '/services/$id': typeof ServicesIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/present': typeof PresentRoute
+  '/library/scripture': typeof LibraryScriptureRoute
+  '/library/songs': typeof LibrarySongsRoute
+  '/services/$id': typeof ServicesIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/present': typeof PresentRoute
+  '/library/scripture': typeof LibraryScriptureRoute
+  '/library/songs': typeof LibrarySongsRoute
+  '/services/$id': typeof ServicesIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/present' | '/library/scripture' | '/library/songs' | '/services/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    '/' | '/present' | '/library/scripture' | '/library/songs' | '/services/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/present'
+    | '/library/scripture'
+    | '/library/songs'
+    | '/services/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  PresentRoute: typeof PresentRoute
+  LibraryScriptureRoute: typeof LibraryScriptureRoute
+  LibrarySongsRoute: typeof LibrarySongsRoute
+  ServicesIdRoute: typeof ServicesIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +96,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/present': {
+      id: '/present'
+      path: '/present'
+      fullPath: '/present'
+      preLoaderRoute: typeof PresentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library/scripture': {
+      id: '/library/scripture'
+      path: '/library/scripture'
+      fullPath: '/library/scripture'
+      preLoaderRoute: typeof LibraryScriptureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/library/songs': {
+      id: '/library/songs'
+      path: '/library/songs'
+      fullPath: '/library/songs'
+      preLoaderRoute: typeof LibrarySongsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/services/$id': {
+      id: '/services/$id'
+      path: '/services/$id'
+      fullPath: '/services/$id'
+      preLoaderRoute: typeof ServicesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  PresentRoute: PresentRoute,
+  LibraryScriptureRoute: LibraryScriptureRoute,
+  LibrarySongsRoute: LibrarySongsRoute,
+  ServicesIdRoute: ServicesIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

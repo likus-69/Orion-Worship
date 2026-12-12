@@ -10,6 +10,7 @@ import { Toolbar, type TabId } from "@/components/toolbar";
 import { mediaItems, serviceItems } from "@/lib/service-data";
 import { songToServiceItem, type Song } from "@/lib/song-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
+import { usePresentationState } from "@/hooks/use-presentation-state";
 
 const title = "Vespers — Church Presentation Software";
 const description =
@@ -30,11 +31,13 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
-  // Persist the service plan to localStorage so songs added during a service
-  // survive a page refresh. See hooks/use-service-plan.ts for details.
+  // Persist the service plan to OPFS so songs added during a service survive a
+  // page refresh. See hooks/use-service-plan.ts for details.
   const { items, setItems, resetPlan } = useServicePlan();
+  // `currentSlideId` is shared with the `/present` route via OPFS so the
+  // operator window and a present window open in another tab stay in sync.
+  const { currentSlideId, setCurrentSlideId } = usePresentationState();
   const [activeItemId, setActiveItemId] = useState(serviceItems[1]!.id);
-  const [currentSlideId, setCurrentSlideId] = useState(serviceItems[1]!.slides[0]!.id);
   const [activeMediaId, setActiveMediaId] = useState(mediaItems[0]!.id);
   const [tab, setTab] = useState<TabId | null>(null);
   const [live, setLive] = useState(true);

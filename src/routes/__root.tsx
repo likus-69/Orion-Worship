@@ -88,14 +88,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Orion Worship — Church Presentation Software" },
+      {
+        name: "description",
+        content:
+          "Offline-first church presentation software for worship services, scripture, lyrics, and sermon slides. Runs fully offline as a PWA.",
+      },
+      { name: "author", content: "Orion Worship" },
+      { property: "og:title", content: "Orion Worship" },
+      {
+        property: "og:description",
+        content:
+          "Offline-first church presentation software for worship services, scripture, lyrics, and sermon slides.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:site", content: "@OrionWorship" },
     ],
     links: [
       {
