@@ -36,15 +36,19 @@ function hasLocalStorage(): boolean {
  * exist or can't be parsed.
  */
 export async function loadJSON<T>(name: string, fallback: T): Promise<T> {
+  // A localStorage copy only exists when the last OPFS write failed (it is
+  // removed after every successful one), so it is the newest data if present.
+  if (hasLocalStorage()) {
+    const missing = Symbol("missing");
+    const local = loadFromLocalStorage<T | typeof missing>(name, missing);
+    if (local !== missing) return local;
+  }
   if (hasOPFS()) {
     try {
       return await loadFromOPFS(name, fallback);
     } catch {
-      // OPFS error — fall through to localStorage.
+      // OPFS error — use the fallback value.
     }
-  }
-  if (hasLocalStorage()) {
-    return loadFromLocalStorage(name, fallback);
   }
   return fallback;
 }
@@ -57,6 +61,7 @@ export async function saveJSON<T>(name: string, value: T): Promise<void> {
   if (hasOPFS()) {
     try {
       await saveToOPFS(name, value);
+      if (hasLocalStorage()) window.localStorage.removeItem(storageKey(name));
       return;
     } catch {
       // OPFS error — fall through to localStorage.

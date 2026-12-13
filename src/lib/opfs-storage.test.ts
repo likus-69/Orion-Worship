@@ -128,6 +128,46 @@ describe("opfs-storage", () => {
     });
   });
 
+  describe("when OPFS cannot be written", () => {
+    let opfs: ReturnType<typeof makeOpfsMock>;
+    let writable = false;
+
+    beforeEach(() => {
+      opfs = makeOpfsMock();
+      writable = false;
+      const root = {
+        async getDirectoryHandle() {
+          const dir = await opfs.root.getDirectoryHandle("orion-worship");
+          return {
+            ...dir,
+            async getFileHandle(name: string) {
+              const handle = await dir.getFileHandle(name);
+              // Some Safari versions have no createWritable.
+              return writable ? handle : { getFile: handle.getFile };
+            },
+          };
+        },
+      };
+      Object.defineProperty(navigator, "storage", {
+        value: { getDirectory: () => Promise.resolve(root) },
+        configurable: true,
+      });
+    });
+
+    it("reads back what was saved to the localStorage fallback", async () => {
+      await saveJSON("songs", ["kept"]);
+      expect(await loadJSON("songs", [])).toEqual(["kept"]);
+    });
+
+    it("drops the fallback copy once OPFS writes work again", async () => {
+      await saveJSON("songs", ["old"]);
+      writable = true;
+      await saveJSON("songs", ["new"]);
+      expect(window.localStorage.getItem("orion-worship:songs:v1")).toBeNull();
+      expect(await loadJSON("songs", [])).toEqual(["new"]);
+    });
+  });
+
   describe("SSR / no-storage environment", () => {
     it("returns fallback when neither OPFS nor localStorage is available", async () => {
       // Simulate an environment without localStorage by stubbing it to throw.

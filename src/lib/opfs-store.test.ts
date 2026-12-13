@@ -131,6 +131,34 @@ describe("createOPFSStore", () => {
     expect(listener.mock.calls.length).toBe(callsAfterFirst);
   });
 
+  it("replays an early write on top of the saved value", async () => {
+    mockedLoadJSON.mockResolvedValue([1, 2]);
+    const store = createOPFSStore<number[]>({
+      name: "test-early-write",
+      storageEventKey: "orion-worship:test:v1",
+      fallback: [],
+    });
+
+    store.set((prev) => [...prev, 3]);
+    expect(mockedSaveJSON).not.toHaveBeenCalled();
+    await store.ensureLoaded();
+
+    expect(store.getSnapshot()).toEqual([1, 2, 3]);
+    expect(mockedSaveJSON).toHaveBeenCalledWith("test-early-write", [1, 2, 3]);
+  });
+
+  it("sends changes to another window's store", async () => {
+    mockedLoadJSON.mockResolvedValue(0);
+    const options = { name: "test-sync", storageEventKey: "orion-worship:test:v1", fallback: 0 };
+    const operator = createOPFSStore<number>(options);
+    const present = createOPFSStore<number>(options);
+    await Promise.all([operator.ensureLoaded(), present.ensureLoaded()]);
+
+    operator.set(5);
+
+    await vi.waitFor(() => expect(present.getSnapshot()).toBe(5));
+  });
+
   it("set() with an updater chains off the value just set", () => {
     mockedLoadJSON.mockResolvedValue([]);
 

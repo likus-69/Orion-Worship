@@ -10,6 +10,9 @@ import {
   Clock,
   Search,
   Plus,
+  ArrowUp,
+  ArrowDown,
+  X,
 } from "lucide-react";
 import {
   playlists,
@@ -25,6 +28,8 @@ type Props = {
   onSelectItem: (id: string) => void;
   /** Overrides the static service plan when the operator adds songs at runtime. */
   serviceItems?: ServiceItem[];
+  onMoveItem: (id: string, delta: -1 | 1) => void;
+  onRemoveItem: (id: string) => void;
   onAddSong?: (song: Song) => void;
   /** Controlled open state for the Song Library dialog (lifted to the route). */
   libraryOpen?: boolean;
@@ -35,6 +40,8 @@ export function LeftPanel({
   activeItemId,
   onSelectItem,
   serviceItems,
+  onMoveItem,
+  onRemoveItem,
   onAddSong,
   libraryOpen = false,
   onLibraryOpenChange,
@@ -86,10 +93,10 @@ export function LeftPanel({
           {visibleItems.map((item, i) => {
             const isActive = item.id === activeItemId;
             return (
-              <li key={item.id}>
+              <li key={item.id} className="group flex items-center gap-0.5">
                 <button
                   onClick={() => onSelectItem(item.id)}
-                  className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] transition-colors ${
+                  className={`flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1.5 text-left text-[12px] transition-colors ${
                     isActive
                       ? "bg-beam/15 text-foreground ring-1 ring-inset ring-beam/40"
                       : "text-foreground/80 hover:bg-panel-raised/70"
@@ -112,9 +119,38 @@ export function LeftPanel({
                     {item.slides.length}
                   </span>
                 </button>
+                {/* Shown for the selected item (works on touch) and on hover or keyboard focus. */}
+                <div
+                  className={`shrink-0 items-center ${
+                    isActive ? "flex" : "hidden group-focus-within:flex group-hover:flex"
+                  }`}
+                >
+                  <ItemAction
+                    label={`Move ${item.title} up`}
+                    disabled={i === 0}
+                    onClick={() => onMoveItem(item.id, -1)}
+                  >
+                    <ArrowUp className="size-3" />
+                  </ItemAction>
+                  <ItemAction
+                    label={`Move ${item.title} down`}
+                    disabled={i === visibleItems.length - 1}
+                    onClick={() => onMoveItem(item.id, 1)}
+                  >
+                    <ArrowDown className="size-3" />
+                  </ItemAction>
+                  <ItemAction label={`Remove ${item.title}`} onClick={() => onRemoveItem(item.id)}>
+                    <X className="size-3" />
+                  </ItemAction>
+                </div>
               </li>
             );
           })}
+          {visibleItems.length === 0 && (
+            <li className="px-2 py-2 text-[11px] text-muted-foreground">
+              The plan is empty. Add a song below, or use Reset.
+            </li>
+          )}
         </ul>
       </div>
 
@@ -257,5 +293,29 @@ export function LeftPanel({
         <SongLibraryDialog open={libraryOpen} onOpenChange={setLibraryOpen} onAddSong={onAddSong} />
       )}
     </aside>
+  );
+}
+
+function ItemAction({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+      className="rounded p-1 text-muted-foreground transition-colors hover:bg-panel-raised hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
   );
 }

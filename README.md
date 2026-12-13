@@ -15,6 +15,7 @@ workspace with slide navigation, media selection, and live display controls.
 
 - **Worship service workspace** — three-panel layout: service items on the
   left, slide navigation in the center, live preview/output on the right.
+- **Editable service plan** — reorder or remove items, with undo.
 - **Slide-based presentation workflow** — flatten a service plan into a
   navigable slide list with next/prev, keyboard shortcuts, and a live
   position indicator.
@@ -37,7 +38,7 @@ workspace with slide navigation, media selection, and live display controls.
   navigation and Esc to exit. Also available as a standalone `/present` route
   that can be opened in a second window for a projector or stage monitor.
 - **Cross-tab sync** — open the workspace and the present window on the same
-  machine; slide changes propagate instantly via the OPFS store.
+  machine; slide changes and black out propagate instantly.
 - **Offline-first PWA** — installable, runs with zero connectivity, fonts
   bundled locally via `@fontsource`.
 - **Modern UI** — Tailwind CSS 4 with reusable shadcn-style Radix UI
@@ -78,8 +79,8 @@ component instance and across browser tabs:
 
 All three persist to OPFS via `src/lib/opfs-storage.ts`, which falls back to
 `localStorage` when OPFS is unavailable (older browsers, private browsing).
-Cross-tab sync uses the `storage` event for the localStorage path; OPFS
-writes are visible to other tabs on the next read.
+Windows share changes over a `BroadcastChannel`, falling back to the
+`storage` event in browsers without it.
 
 The Song Library (`src/lib/song-library.ts`) is the source of truth for song
 metadata: it exposes `songToServiceItem(song)` and `songsToSlides(song)` so a
@@ -157,10 +158,10 @@ slide pipeline.
 
 Orion Worship is designed to run on a Sunday morning with no internet.
 
-- **App shell**: precached by `public/sw.js` using a stale-while-revalidate
-  strategy. The first load fetches from the network and caches; subsequent
-  loads (including offline) serve instantly from cache, then update in the
-  background.
+- **App shell**: every built file and the main pages are precached by
+  `public/sw.js` on the first visit. `bun run build` fills in the file list
+  (`scripts/inject-precache.mjs`). A new version takes over once all app
+  windows are closed.
 - **Fonts**: bundled locally via `@fontsource/inter` and
   `@fontsource/fraunces` so no Google Fonts request is needed at runtime.
 - **Backgrounds**: SVG files in `public/backgrounds/` are precached.

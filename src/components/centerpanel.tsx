@@ -84,12 +84,12 @@ export function CenterPanel({
   const { media } = useMediaLibrary();
 
   const item = useMemo(
-    () => items.find((s) => s.id === activeItemId) ?? items[0]!,
+    () => items.find((s) => s.id === activeItemId) ?? items[0],
     [items, activeItemId],
   );
 
   const thumbnailSlides = useMemo(
-    () => item.slides.map((slide) => ({ ...slide, itemId: item.id, itemTitle: item.title })),
+    () => item?.slides.map((slide) => ({ ...slide, itemId: item.id, itemTitle: item.title })) ?? [],
     [item],
   );
 
@@ -100,8 +100,10 @@ export function CenterPanel({
       {/* Header strip */}
       <div className="flex shrink-0 items-center gap-2 border-b border-hairline bg-panel px-3 py-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-semibold text-foreground">{item.title}</p>
-          <p className="truncate text-[10.5px] text-muted-foreground">{item.subtitle}</p>
+          <p className="truncate text-[13px] font-semibold text-foreground">
+            {item?.title ?? "No items"}
+          </p>
+          <p className="truncate text-[10.5px] text-muted-foreground">{item?.subtitle}</p>
         </div>
         <div className="flex items-center gap-1 text-muted-foreground">
           <span className="rounded bg-panel-raised px-1.5 py-0.5 text-[10px] tabular-nums">

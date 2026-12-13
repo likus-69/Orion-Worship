@@ -58,25 +58,78 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
   const { name, storageEventKey, fallback } = options;
 
   let cache: T | undefined;
+  let loaded = false;
   let loadPromise: Promise<T> | undefined;
   const listeners = new Set<Listener>();
 
+  // Changes made before the initial load finished. They are replayed on top of
+  // the persisted value so an early write can't wipe what's already saved.
+  let pending: Array<T | ((prev: T) => T)> = [];
+  // A newer value received from another window while we were still loading.
+  let received: { value: T } | undefined;
+
+  let saving = false;
+  let queued: { value: T } | undefined;
+
+  // OPFS writes don't fire `storage` events, so windows tell each other about
+  // changes directly.
+  const channel =
+    typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+      ? new BroadcastChannel(`orion-worship:${name}`)
+      : undefined;
+
+  function notify(): void {
+    for (const listener of listeners) listener();
+  }
+
+  function apply(prev: T, next: T | ((prev: T) => T)): T {
+    return typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+  }
+
+  // One write at a time, so an older value can never finish after a newer one.
+  function persist(value: T): void {
+    if (saving) {
+      queued = { value };
+      return;
+    }
+    saving = true;
+    void Promise.resolve(saveJSON(name, value)).finally(() => {
+      saving = false;
+      const next = queued;
+      queued = undefined;
+      if (next) persist(next.value);
+    });
+  }
+
+  function publish(value: T): void {
+    channel?.postMessage(value);
+    persist(value);
+  }
+
   function ensureLoaded(): Promise<T> {
     if (loadPromise) return loadPromise;
-    loadPromise = loadJSON<T>(name, fallback).then((value) => {
+    loadPromise = loadJSON<T>(name, fallback).then((stored) => {
+      let value = received ? received.value : stored;
+      for (const change of pending) value = apply(value, change);
       cache = value;
-      for (const listener of listeners) listener();
+      loaded = true;
+      if (pending.length > 0) publish(value);
+      pending = [];
+      notify();
       return value;
     });
     return loadPromise;
   }
 
   function set(next: T | ((prev: T) => T)): void {
-    const prev = cache ?? fallback;
-    const resolved = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
-    cache = resolved;
-    void saveJSON(name, resolved);
-    for (const listener of listeners) listener();
+    cache = apply(cache ?? fallback, next);
+    if (loaded) {
+      publish(cache);
+    } else {
+      pending.push(next);
+      void ensureLoaded();
+    }
+    notify();
   }
 
   function subscribe(listener: Listener): () => void {
@@ -86,15 +139,19 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
     return () => listeners.delete(listener);
   }
 
-  // Cross-tab sync: when another tab writes to localStorage (the fallback
-  // path), reload from OPFS so both tabs converge on the same value. OPFS
-  // writes from other tabs are picked up on the next read here.
-  if (typeof window !== "undefined" && window.addEventListener) {
+  if (channel) {
+    channel.onmessage = (event: MessageEvent<T>) => {
+      cache = event.data;
+      received = { value: event.data };
+      notify();
+    };
+  } else if (typeof window !== "undefined" && window.addEventListener) {
+    // Older browsers without BroadcastChannel: localStorage fallback path only.
     window.addEventListener("storage", (event) => {
       if (event.key !== storageEventKey) return;
       void loadJSON<T>(name, fallback).then((value) => {
         cache = value;
-        for (const listener of listeners) listener();
+        notify();
       });
     });
   }
@@ -104,7 +161,7 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
     getSnapshot: () => cache ?? fallback,
     getServerSnapshot: () => fallback,
     set,
-    isHydrated: () => cache !== undefined,
+    isHydrated: () => loaded,
     ensureLoaded,
   };
 }

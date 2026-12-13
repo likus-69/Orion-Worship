@@ -20,27 +20,40 @@ const DEFAULT_SLIDE_ID = serviceItems[1]?.slides[0]?.id ?? serviceItems[0]!.slid
 
 export type PresentationState = {
   currentSlideId: string;
+  /** False while the output is blacked out. */
+  live: boolean;
 };
 
 const presentationStateStore = createOPFSStore<PresentationState>({
   name: "presentation-state",
   storageEventKey: "orion-worship:presentation-state:v1",
-  fallback: { currentSlideId: DEFAULT_SLIDE_ID },
+  fallback: { currentSlideId: DEFAULT_SLIDE_ID, live: true },
 });
 
 /**
- * Read and write the shared presentation state (the current slide id).
+ * Read and write the shared presentation state.
  *
  * - `currentSlideId` — the slide the present window should be showing.
- * - `setCurrentSlideId` — write a new slide id; persists to OPFS and
- *   notifies every listener (including the present window in another tab).
+ * - `live` — false while the operator has blacked out the output.
+ * - `hydrated` — false until the saved state has been loaded.
  */
 export function usePresentationState() {
-  const { value } = useOPFSStoreValue(presentationStateStore);
+  const { value, hydrated } = useOPFSStoreValue(presentationStateStore);
 
   const setCurrentSlideId = React.useCallback((id: string) => {
-    presentationStateStore.set({ currentSlideId: id });
+    presentationStateStore.set((prev) => ({ ...prev, currentSlideId: id }));
   }, []);
 
-  return { currentSlideId: value.currentSlideId, setCurrentSlideId };
+  const toggleLive = React.useCallback(() => {
+    // `live` is missing from state saved by earlier versions; treat it as true.
+    presentationStateStore.set((prev) => ({ ...prev, live: prev.live === false }));
+  }, []);
+
+  return {
+    currentSlideId: value.currentSlideId,
+    live: value.live !== false,
+    hydrated,
+    setCurrentSlideId,
+    toggleLive,
+  };
 }

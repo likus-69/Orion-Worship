@@ -8,6 +8,7 @@ import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { Toolbar, type TabId } from "@/components/toolbar";
 import { mediaItems, serviceItems } from "@/lib/service-data";
+import { moveItem, neighbourOf, removeItem, restoreItem } from "@/lib/service-plan";
 import { songToServiceItem, type Song } from "@/lib/song-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { usePresentationState } from "@/hooks/use-presentation-state";
@@ -36,11 +37,10 @@ function Index() {
   const { items, setItems, resetPlan } = useServicePlan();
   // `currentSlideId` is shared with the `/present` route via OPFS so the
   // operator window and a present window open in another tab stay in sync.
-  const { currentSlideId, setCurrentSlideId } = usePresentationState();
+  const { currentSlideId, live, setCurrentSlideId, toggleLive } = usePresentationState();
   const [activeItemId, setActiveItemId] = useState(serviceItems[1]!.id);
   const [activeMediaId, setActiveMediaId] = useState(mediaItems[0]!.id);
   const [tab, setTab] = useState<TabId | null>(null);
-  const [live, setLive] = useState(true);
   const [presenting, setPresenting] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
 
@@ -108,6 +108,30 @@ function Index() {
     [setItems],
   );
 
+  const handleMoveItem = useCallback(
+    (id: string, delta: -1 | 1) => setItems((prev) => moveItem(prev, id, delta)),
+    [setItems],
+  );
+
+  const handleRemoveItem = (id: string) => {
+    const at = items.findIndex((item) => item.id === id);
+    const item = items[at];
+    if (!item) return;
+    const onScreen = current?.itemId === id;
+    if (onScreen && !window.confirm(`"${item.title}" is on screen now. Remove it anyway?`)) return;
+
+    const neighbour = neighbourOf(items, id);
+    if (neighbour) {
+      // Move off the removed item first, so the output never jumps to the top.
+      if (onScreen) setCurrentSlideId(neighbour.slides[0]!.id);
+      if (onScreen || activeItemId === id) setActiveItemId(neighbour.id);
+    }
+    setItems((prev) => removeItem(prev, id));
+    toast.success(`Removed "${item.title}" from the service plan`, {
+      action: { label: "Undo", onClick: () => setItems((prev) => restoreItem(prev, item, at)) },
+    });
+  };
+
   const handleResetPlan = useCallback(() => {
     const ok = window.confirm(
       "Reset the service plan to the default? Songs you've added will be removed from the plan (but stay in your library).",
@@ -136,6 +160,8 @@ function Index() {
           activeItemId={activeItemId}
           onSelectItem={selectItem}
           serviceItems={items}
+          onMoveItem={handleMoveItem}
+          onRemoveItem={handleRemoveItem}
           onAddSong={handleAddSong}
           libraryOpen={libraryOpen}
           onLibraryOpenChange={setLibraryOpen}
@@ -155,10 +181,10 @@ function Index() {
           current={current}
           next={next}
           live={live}
-          onToggleLive={() => setLive((v) => !v)}
+          onToggleLive={toggleLive}
           onNext={() => goTo(index + 1)}
           onPrev={() => goTo(index - 1)}
-          position={`Slide ${index + 1} of ${flatSlides.length}`}
+          position={current ? `Slide ${index + 1} of ${flatSlides.length}` : "No slides"}
           activeMediaId={activeMediaId}
           onSelectMedia={setActiveMediaId}
         />
@@ -167,6 +193,7 @@ function Index() {
       {presenting && (
         <PresentOverlay
           slide={current}
+          live={live}
           index={index}
           total={flatSlides.length}
           onNext={() => goTo(index + 1)}

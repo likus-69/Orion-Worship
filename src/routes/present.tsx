@@ -22,8 +22,11 @@ export const Route = createFileRoute("/present")({
 });
 
 function PresentRoute() {
-  const { items } = useServicePlan();
-  const { currentSlideId, setCurrentSlideId } = usePresentationState();
+  const { items, hydrated: planHydrated } = useServicePlan();
+  const { currentSlideId, live, hydrated, setCurrentSlideId } = usePresentationState();
+  // Stay black until saved state has loaded, so a blacked-out or different
+  // slide never flashes up on the projector.
+  const visible = live && hydrated && planHydrated;
 
   // Flatten the service plan into a navigable slide list, mirroring the
   // workspace's derivation so slide ids line up across windows.
@@ -78,7 +81,8 @@ function PresentRoute() {
     return () => window.removeEventListener("keydown", onKey);
   }, [go, index]);
 
-  if (!current) {
+  // While blacked out, an empty plan stays black too.
+  if (!current && visible) {
     return (
       <div className="grid min-h-screen place-items-center bg-black text-white/60">
         <div className="text-center">
@@ -96,19 +100,23 @@ function PresentRoute() {
 
   return (
     <div className="fixed inset-0 z-50 bg-black" onClick={() => go(index + 1)} role="presentation">
-      <SlideView slide={current} scale="full" />
-      {/* Operator-only chrome — low-contrast, bottom corner. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">
-        <span>
-          {index + 1} / {flatSlides.length} · {current.itemTitle}
-        </span>
-        <span>
-          ← → to navigate ·{" "}
-          <Link to="/" className="pointer-events-auto underline-offset-2 hover:underline">
-            workspace
-          </Link>
-        </span>
-      </div>
+      {visible && current && (
+        <>
+          <SlideView slide={current} scale="full" />
+          {/* Operator-only chrome — low-contrast, bottom corner. */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">
+            <span>
+              {index + 1} / {flatSlides.length} · {current.itemTitle}
+            </span>
+            <span>
+              ← → to navigate ·{" "}
+              <Link to="/" className="pointer-events-auto underline-offset-2 hover:underline">
+                workspace
+              </Link>
+            </span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

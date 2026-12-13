@@ -1,59 +1,46 @@
 // Orion Worship Service Worker
 // ------------------------------
-// A simple, dependency-free service worker that caches the app shell and
-// all requests at runtime, enabling full offline operation.
+// Precaches the whole built app so it works offline after a single visit.
 //
-// Strategy: stale-while-revalidate for everything. The first visit loads
-// from the network and caches; subsequent visits (including offline) load
-// from cache instantly, then update in the background.
+// BUILD_ID and BUILD_ASSETS are filled in after `vite build` by
+// scripts/inject-precache.mjs. Each build gets its own cache.
 
-const CACHE_NAME = "orion-worship-v1";
-const PRECACHE_URLS = [
-  "/",
-  "/manifest.webmanifest",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png",
-  "/backgrounds/stage-wash.svg",
-  "/backgrounds/golden-hour.svg",
-  "/backgrounds/deep-indigo.svg",
-  "/backgrounds/sanctuary.svg",
-  "/backgrounds/slow-particles.svg",
-  "/backgrounds/linen-paper.svg",
-];
+const BUILD_ID = "dev";
+const BUILD_ASSETS = [];
 
-// Install: precache the core assets.
+const CACHE_PREFIX = "orion-worship-";
+const CACHE_NAME = CACHE_PREFIX + BUILD_ID;
+const PAGES = ["/", "/present", "/library/songs", "/library/scripture"];
+
+// Install: cache everything, or fail and retry on a later visit. A new version
+// takes over only once every app window is closed, never mid-service.
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      // Use addAll with individual error handling so one missing asset
-      // doesn't break the entire install.
-      await Promise.all(
-        PRECACHE_URLS.map(async (url) => {
-          try {
-            await cache.add(url);
-          } catch {
-            // Asset might not exist yet (e.g. during dev) — skip silently.
-          }
-        }),
+      await cache.addAll(
+        [...PAGES, ...BUILD_ASSETS].map((url) => new Request(url, { cache: "reload" })),
       );
-      await self.skipWaiting();
     })(),
   );
 });
 
-// Activate: clean up old caches.
+// Activate: clean up caches from earlier builds.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+          .map((key) => caches.delete(key)),
+      );
       await self.clients.claim();
     })(),
   );
 });
 
-// Fetch: stale-while-revalidate for same-origin GET requests.
+// Fetch: cache first for same-origin GET requests, network for anything new.
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   // Only handle GET requests; skip cross-origin and extension requests.
@@ -66,20 +53,17 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request);
-      // Stale-while-revalidate: serve from cache immediately if available,
-      // then fetch a fresh copy in the background.
-      const fetchPromise = fetch(request)
-        .then((response) => {
-          // Only cache successful, same-origin responses.
-          if (response.ok && response.type === "basic") {
-            cache.put(request, response.clone());
-          }
-          return response;
-        })
-        .catch(() => cached);
+      const cached = await cache.match(request, {
+        ignoreVary: true,
+        ignoreSearch: request.mode === "navigate",
+      });
+      if (cached) return cached;
 
-      return cached || fetchPromise;
+      const response = await fetch(request);
+      if (response.ok && response.type === "basic") {
+        await cache.put(request, response.clone());
+      }
+      return response;
     })(),
   );
 });
