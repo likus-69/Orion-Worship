@@ -216,6 +216,7 @@ function Index() {
           total={flatSlides.length}
           onNext={() => goTo(index + 1)}
           onPrev={() => goTo(index - 1)}
+          onToggleLive={toggleLive}
           onExit={() => setPresenting(false)}
         />
       )}

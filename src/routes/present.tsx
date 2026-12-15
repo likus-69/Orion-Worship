@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
+import { useIdleChrome } from "@/hooks/use-idle-chrome";
+import { usePresenterKeys } from "@/hooks/use-presenter-keys";
 import { SlideView } from "@/components/slideview";
 import { onScreenIndex } from "@/lib/service-plan";
 import { useServicePlan } from "@/hooks/use-service-plan";
@@ -24,7 +26,8 @@ export const Route = createFileRoute("/present")({
 
 function PresentRoute() {
   const { items, hydrated: planHydrated } = useServicePlan();
-  const { currentSlideId, live, hydrated, setCurrentSlideId } = usePresentationState();
+  const { currentSlideId, live, hydrated, setCurrentSlideId, toggleLive } = usePresentationState();
+  const chrome = useIdleChrome();
   // Stay black until saved state has loaded, so a blacked-out or different
   // slide never flashes up on the projector.
   const visible = live && hydrated && planHydrated;
@@ -57,21 +60,18 @@ function PresentRoute() {
     [flatSlides, setCurrentSlideId],
   );
 
-  // Keyboard nav: arrows / space advance, back goes back. Writes to the
-  // shared store so the operator window follows along.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
-        e.preventDefault();
-        go(index + 1);
-      } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
-        e.preventDefault();
-        go(index - 1);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [go, index]);
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void document.documentElement.requestFullscreen().catch(() => {});
+  }, []);
+
+  // Keys and clickers drive the shared state, so the operator window follows.
+  usePresenterKeys({
+    next: () => go(index + 1),
+    prev: () => go(index - 1),
+    black: toggleLive,
+    fullscreen: toggleFullscreen,
+  });
 
   // While blacked out, an empty plan stays black too.
   if (flatSlides.length === 0 && visible) {
@@ -79,35 +79,40 @@ function PresentRoute() {
       <div className="grid min-h-screen place-items-center bg-black text-white/60">
         <div className="text-center">
           <p className="text-sm">No slides to present.</p>
-          <Link
-            to="/"
-            className="mt-4 inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
-          >
-            Open the workspace
-          </Link>
+          {chrome && (
+            <Link
+              to="/"
+              className="mt-4 inline-flex items-center justify-center rounded-md bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
+            >
+              Open the workspace
+            </Link>
+          )}
         </div>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black" onClick={() => go(index + 1)} role="presentation">
-      {visible && current && (
-        <>
-          <SlideView slide={current} scale="full" />
-          {/* Operator-only chrome — low-contrast, bottom corner. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">
-            <span>
-              {index + 1} / {flatSlides.length} · {current.itemTitle}
-            </span>
-            <span>
-              ← → to navigate ·{" "}
-              <Link to="/" className="pointer-events-auto underline-offset-2 hover:underline">
-                workspace
-              </Link>
-            </span>
-          </div>
-        </>
+    <div
+      className={`fixed inset-0 z-50 bg-black ${chrome ? "" : "cursor-none"}`}
+      onClick={() => go(index + 1)}
+      role="presentation"
+    >
+      {visible && current && <SlideView slide={current} scale="full" />}
+      {/* Operator controls: only while the mouse moves, never for the audience. */}
+      {chrome && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">
+          <span>
+            {current ? `${index + 1} / ${flatSlides.length} · ${current.itemTitle}` : ""}
+            {!live && " · blacked out"}
+          </span>
+          <span>
+            ← → next / back · B black out · F full screen ·{" "}
+            <Link to="/" className="pointer-events-auto underline-offset-2 hover:underline">
+              workspace
+            </Link>
+          </span>
+        </div>
       )}
     </div>
   );

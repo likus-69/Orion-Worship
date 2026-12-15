@@ -36,7 +36,7 @@ workspace with slide navigation, media selection, and live display controls.
 - **Live output panel** — a right-panel preview of the current and next
   slide with a LIVE / STANDBY indicator.
 - **Presentation overlay** — full-screen display mode with arrow-key/space
-  navigation and Esc to exit. Also available as a standalone `/present` route
+  navigation and Esc to exit. It goes full screen when it opens. Also available as a standalone `/present` route
   that can be opened in a second window for a projector or stage monitor.
 - **Cross-tab sync** — open the workspace and the present window on the same
   machine; slide changes and black out propagate instantly.
