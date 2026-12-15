@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { moveItem, neighbourOf, removeItem, restoreItem } from "./service-plan";
+import {
+  moveItem,
+  neighbourOf,
+  NO_SLIDE,
+  onScreenIndex,
+  removeItem,
+  restoreItem,
+} from "./service-plan";
 import type { ServiceItem } from "./service-tab";
 
 const item = (id: string): ServiceItem => ({
@@ -34,6 +41,13 @@ describe("service plan operations", () => {
 
   it("does not restore an item that is already back", () => {
     expect(restoreItem(plan, plan[1]!, 0)).toBe(plan);
+  });
+
+  it("finds the on-screen slide, or none", () => {
+    const slides = plan.flatMap((i) => i.slides);
+    expect(onScreenIndex(slides, "b-1")).toBe(1);
+    expect(onScreenIndex(slides, "gone")).toBe(0);
+    expect(onScreenIndex(slides, NO_SLIDE)).toBe(-1);
   });
 
   it("picks the next item, or the previous one at the end", () => {

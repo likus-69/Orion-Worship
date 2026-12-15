@@ -1,6 +1,21 @@
 // Pure operations on the service plan (the ordered list of service items).
 import type { ServiceItem } from "./service-tab";
 
+/** Stored as the current slide when nothing is meant to be on screen. */
+export const NO_SLIDE = "";
+
+/**
+ * Position of the on-screen slide, or -1 when nothing is. An id that is no
+ * longer in the plan falls back to the first slide.
+ */
+export function onScreenIndex(slides: Array<{ id: string }>, currentSlideId: string): number {
+  if (currentSlideId === NO_SLIDE) return -1;
+  return Math.max(
+    0,
+    slides.findIndex((slide) => slide.id === currentSlideId),
+  );
+}
+
 /** Move an item one place up (-1) or down (1). Returns the list unchanged at either end. */
 export function moveItem(items: ServiceItem[], id: string, delta: -1 | 1): ServiceItem[] {
   const from = items.findIndex((item) => item.id === id);

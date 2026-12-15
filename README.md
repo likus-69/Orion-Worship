@@ -15,7 +15,8 @@ workspace with slide navigation, media selection, and live display controls.
 
 - **Worship service workspace** — three-panel layout: service items on the
   left, slide navigation in the center, live preview/output on the right.
-- **Editable service plan** — reorder or remove items, with undo.
+- **Editable service plan** — reorder or remove items, with undo. Adding a song
+  leaves the screen alone until you click a slide.
 - **Slide-based presentation workflow** — flatten a service plan into a
   navigable slide list with next/prev, keyboard shortcuts, and a live
   position indicator.

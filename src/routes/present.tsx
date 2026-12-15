@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo } from "react";
 
 import { SlideView } from "@/components/slideview";
+import { onScreenIndex } from "@/lib/service-plan";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { usePresentationState } from "@/hooks/use-presentation-state";
 
@@ -42,16 +43,7 @@ function PresentRoute() {
     [items],
   );
 
-  const slideIndexById = useMemo(
-    () => new Map(flatSlides.map((slide, index) => [slide.id, index])),
-    [flatSlides],
-  );
-
-  const index = useMemo(() => {
-    const i = slideIndexById.get(currentSlideId);
-    if (i === undefined) return 0;
-    return Math.max(0, Math.min(i, flatSlides.length - 1));
-  }, [currentSlideId, slideIndexById, flatSlides.length]);
+  const index = onScreenIndex(flatSlides, currentSlideId);
 
   const current = flatSlides[index];
 
@@ -82,7 +74,7 @@ function PresentRoute() {
   }, [go, index]);
 
   // While blacked out, an empty plan stays black too.
-  if (!current && visible) {
+  if (flatSlides.length === 0 && visible) {
     return (
       <div className="grid min-h-screen place-items-center bg-black text-white/60">
         <div className="text-center">

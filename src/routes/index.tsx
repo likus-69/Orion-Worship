@@ -8,7 +8,14 @@ import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { Toolbar, type TabId } from "@/components/toolbar";
 import { mediaItems, serviceItems } from "@/lib/service-data";
-import { moveItem, neighbourOf, removeItem, restoreItem } from "@/lib/service-plan";
+import {
+  moveItem,
+  neighbourOf,
+  NO_SLIDE,
+  onScreenIndex,
+  removeItem,
+  restoreItem,
+} from "@/lib/service-plan";
 import { songToServiceItem, type Song } from "@/lib/song-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { usePresentationState } from "@/hooks/use-presentation-state";
@@ -64,10 +71,10 @@ function Index() {
   );
   const serviceItemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
 
-  const index = useMemo(() => {
-    const slideIndex = slideIndexById.get(currentSlideId);
-    return slideIndex === undefined ? 0 : Math.max(0, slideIndex);
-  }, [currentSlideId, slideIndexById]);
+  const index = useMemo(
+    () => onScreenIndex(flatSlides, currentSlideId),
+    [flatSlides, currentSlideId],
+  );
 
   const current = flatSlides[index];
   const next = flatSlides[index + 1];
@@ -92,21 +99,23 @@ function Index() {
     [serviceItemById],
   );
 
-  const handleAddSong = useCallback(
-    (song: Song) => {
-      const item = songToServiceItem(song);
-      setItems((prev) =>
-        prev.some((existing) => existing.id === item.id) ? prev : [...prev, item],
-      );
-      // Jump straight to the newly added song so the operator sees it land.
-      setActiveItemId(item.id);
-      if (item.slides[0]) setCurrentSlideId(item.slides[0].id);
-      toast.success(`Added "${song.title}" to the service plan`, {
-        description: `${item.slides.length} slides inserted · ${song.author} · Key of ${song.key}`,
-      });
-    },
-    [setItems],
-  );
+  // Adding a song never changes what's on screen. It opens in the center panel,
+  // ready for the operator to click a slide.
+  const handleAddSong = (song: Song) => {
+    const item = songToServiceItem(song);
+    setActiveItemId(item.id);
+    if (items.some((existing) => existing.id === item.id)) {
+      toast.info(`"${song.title}" is already in the service plan`);
+      return;
+    }
+    // Pin the output first, so an outdated saved id can't match a new slide.
+    const onScreen = current?.id ?? NO_SLIDE;
+    if (currentSlideId !== onScreen) setCurrentSlideId(onScreen);
+    setItems((prev) => [...prev, item]);
+    toast.success(`Added "${song.title}" to the service plan`, {
+      description: "Click a slide to put it on screen.",
+    });
+  };
 
   const handleMoveItem = useCallback(
     (id: string, delta: -1 | 1) => setItems((prev) => moveItem(prev, id, delta)),
@@ -125,6 +134,9 @@ function Index() {
       // Move off the removed item first, so the output never jumps to the top.
       if (onScreen) setCurrentSlideId(neighbour.slides[0]!.id);
       if (onScreen || activeItemId === id) setActiveItemId(neighbour.id);
+    } else {
+      // The plan is emptying: nothing stays on screen.
+      setCurrentSlideId(NO_SLIDE);
     }
     setItems((prev) => removeItem(prev, id));
     toast.success(`Removed "${item.title}" from the service plan`, {
@@ -184,7 +196,13 @@ function Index() {
           onToggleLive={toggleLive}
           onNext={() => goTo(index + 1)}
           onPrev={() => goTo(index - 1)}
-          position={current ? `Slide ${index + 1} of ${flatSlides.length}` : "No slides"}
+          position={
+            current
+              ? `Slide ${index + 1} of ${flatSlides.length}`
+              : flatSlides.length > 0
+                ? "Nothing on screen"
+                : "No slides"
+          }
           activeMediaId={activeMediaId}
           onSelectMedia={setActiveMediaId}
         />
