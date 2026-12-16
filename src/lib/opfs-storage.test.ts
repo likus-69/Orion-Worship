@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { deleteJSON, loadJSON, saveJSON } from "./opfs-storage";
+import { clearAllProblems, getProblems } from "./storage-status";
 
 // Tests for the OPFS storage module.
 //
@@ -186,3 +187,93 @@ describe("opfs-storage", () => {
 
 // satisfies the unused-import linter for the void-async helper
 void (undefined as unknown as VoidAsync);
+
+describe("opfs-storage problems", () => {
+  let opfs: ReturnType<typeof makeOpfsMock>;
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    clearAllProblems();
+    opfs = makeOpfsMock();
+    Object.defineProperty(navigator, "storage", {
+      value: { getDirectory: () => Promise.resolve(opfs.root) },
+      configurable: true,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // @ts-expect-error — navigator.storage is read-only in JSDOM.
+    delete navigator.storage;
+  });
+
+  const kinds = () => getProblems().map((p) => p.kind);
+
+  it("keeps a damaged file aside, reports it, and loads the fallback", async () => {
+    opfs.files.set("damaged-a.json", '{"items": [1,');
+    expect(await loadJSON("damaged-a", { items: [] as number[] })).toEqual({ items: [] });
+
+    const [problem] = getProblems();
+    expect(problem?.kind).toBe("corrupt");
+    expect(problem?.rescueText).toBe('{"items": [1,');
+    const copy = [...opfs.files.keys()].find((k) => k.startsWith("damaged-a.damaged-"));
+    expect(opfs.files.get(copy!)).toBe('{"items": [1,');
+  });
+
+  it("treats valid JSON of the wrong kind as damaged", async () => {
+    opfs.files.set("damaged-b.json", '{"not":"a list"}');
+    expect(await loadJSON<number[]>("damaged-b", [])).toEqual([]);
+    expect(kinds()).toEqual(["corrupt"]);
+  });
+
+  it("does not report an empty file", async () => {
+    expect(await loadJSON("never-saved", [] as number[])).toEqual([]);
+    expect(kinds()).toEqual([]);
+  });
+
+  it("never overwrites a file it couldn't read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    Object.defineProperty(navigator, "storage", {
+      value: { getDirectory: () => Promise.reject(new Error("locked")) },
+      configurable: true,
+    });
+    expect(await loadJSON("locked-a", ["fallback"])).toEqual(["fallback"]);
+    expect(kinds()).toEqual(["unreadable"]);
+
+    await saveJSON("locked-a", ["new"]);
+    expect(window.localStorage.getItem("orion-worship:locked-a:v1")).toBeNull();
+    expect(opfs.files.has("locked-a.json")).toBe(false);
+  });
+
+  it("reports a save that fails everywhere, and clears it once a retry works", async () => {
+    let works = false;
+    const real = opfs.root;
+    Object.defineProperty(navigator, "storage", {
+      value: {
+        getDirectory: () => (works ? Promise.resolve(real) : Promise.reject(new Error("full"))),
+      },
+      configurable: true,
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+
+    await saveJSON("save-a", ["x"]);
+    expect(kinds()).toEqual(["save-failed"]);
+
+    works = true;
+    getProblems()[0]!.retry!();
+    await vi.waitFor(() => expect(kinds()).toEqual([]));
+    expect(opfs.files.get("save-a.json")).toBe('["x"]');
+  });
+
+  it("does not report a save that only reached localStorage", async () => {
+    Object.defineProperty(navigator, "storage", {
+      value: { getDirectory: () => Promise.reject(new Error("no OPFS")) },
+      configurable: true,
+    });
+    await saveJSON("save-b", ["x"]);
+    expect(kinds()).toEqual([]);
+    expect(window.localStorage.getItem("orion-worship:save-b:v1")).toBe('["x"]');
+  });
+});

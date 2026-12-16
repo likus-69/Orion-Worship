@@ -6,6 +6,7 @@ import { CenterPanel } from "@/components/centerpanel";
 import { LeftPanel } from "@/components/leftpanel";
 import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
+import { StorageBanner } from "@/components/storage-banner";
 import { Toolbar, type TabId } from "@/components/toolbar";
 import { mediaItems, serviceItems } from "@/lib/service-data";
 import {
@@ -158,6 +159,7 @@ function Index() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background stage-wash">
+      <StorageBanner />
       <Toolbar
         active={tab}
         onSelect={(t) => setTab((prev) => (prev === t ? null : t))}

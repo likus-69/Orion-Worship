@@ -11,7 +11,19 @@
 // All operations are async. Callers should use the `load`/`save` helpers and
 // handle the Promise.
 
+import { clearProblem, reportProblem } from "./storage-status";
+
 const OPFS_DIR = "orion-worship";
+
+/** Names whose saved file couldn't be read. They are never written to, so the
+ * unread data can't be overwritten. */
+const blocked = new Set<string>();
+
+type ReadResult<T> =
+  | { status: "ok"; value: T }
+  | { status: "missing" }
+  | { status: "corrupt"; text: string }
+  | { status: "unreadable" };
 
 /** Check whether OPFS is available in the current environment. */
 function hasOPFS(): boolean {
@@ -32,22 +44,39 @@ function hasLocalStorage(): boolean {
 }
 
 /**
- * Load a JSON value from storage. Returns `fallback` if the file doesn't
- * exist or can't be parsed.
+ * Load a JSON value from storage. Returns `fallback` if nothing is saved.
+ *
+ * A damaged file is kept aside (never overwritten without a copy) and a file
+ * that can't be read is protected from being overwritten. Both are reported
+ * through `storage-status` for the app to show.
  */
 export async function loadJSON<T>(name: string, fallback: T): Promise<T> {
   // A localStorage copy only exists when the last OPFS write failed (it is
   // removed after every successful one), so it is the newest data if present.
   if (hasLocalStorage()) {
-    const missing = Symbol("missing");
-    const local = loadFromLocalStorage<T | typeof missing>(name, missing);
-    if (local !== missing) return local;
+    const local = readLocal(name, fallback);
+    if (local.status === "ok") return local.value;
+    if (local.status === "corrupt") await setAsideLocal(name, local.text);
   }
   if (hasOPFS()) {
-    try {
-      return await loadFromOPFS(name, fallback);
-    } catch {
-      // OPFS error — use the fallback value.
+    let result = await readOPFS(name, fallback);
+    if (result.status === "unreadable") {
+      // One retry: a read can fail briefly, for example while another window writes.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      result = await readOPFS(name, fallback);
+    }
+    switch (result.status) {
+      case "ok":
+        blocked.delete(name);
+        clearProblem(`unreadable:${name}`);
+        return result.value;
+      case "corrupt":
+        await setAsideOPFS(name, result.text);
+        return fallback;
+      case "unreadable":
+        blocked.add(name);
+        reportProblem({ kind: "unreadable", name });
+        return fallback;
     }
   }
   return fallback;
@@ -55,21 +84,48 @@ export async function loadJSON<T>(name: string, fallback: T): Promise<T> {
 
 /**
  * Save a JSON value to storage. Writes to OPFS when available, falling back
- * to localStorage. Silently no-ops if neither is available (SSR).
+ * to localStorage. If neither works the problem is reported, so the operator
+ * knows the changes exist only on screen. Never throws.
  */
 export async function saveJSON<T>(name: string, value: T): Promise<void> {
-  if (hasOPFS()) {
+  // The saved file couldn't be read; writing now would destroy it.
+  if (blocked.has(name)) return;
+
+  const canOPFS = hasOPFS();
+  const canLocal = hasLocalStorage();
+  if (canOPFS) {
     try {
       await saveToOPFS(name, value);
-      if (hasLocalStorage()) window.localStorage.removeItem(storageKey(name));
-      return;
     } catch {
       // OPFS error — fall through to localStorage.
+      return saveToLocal(name, value, canLocal);
+    }
+    if (canLocal) {
+      try {
+        window.localStorage.removeItem(storageKey(name));
+      } catch {
+        // ignore
+      }
+    }
+    clearProblem(`save-failed:${name}`);
+    return;
+  }
+  return saveToLocal(name, value, canLocal);
+}
+
+function saveToLocal<T>(name: string, value: T, canLocal: boolean): void {
+  if (canLocal) {
+    try {
+      window.localStorage.setItem(storageKey(name), JSON.stringify(value));
+      clearProblem(`save-failed:${name}`);
+      return;
+    } catch {
+      // Quota exceeded or storage blocked — report below.
     }
   }
-  if (hasLocalStorage()) {
-    saveToLocalStorage(name, value);
-  }
+  // Nothing to report where there is no storage at all (server rendering).
+  if (!canLocal && !hasOPFS()) return;
+  reportProblem({ kind: "save-failed", name, retry: () => void saveJSON(name, value) });
 }
 
 /** Delete a stored value from both OPFS and localStorage. */
@@ -94,31 +150,56 @@ export async function deleteJSON(name: string): Promise<void> {
 // OPFS implementation
 // ---------------------------------------------------------------------------
 
-async function loadFromOPFS<T>(name: string, fallback: T): Promise<T> {
-  const root = await navigator.storage.getDirectory();
-  const dir = await root.getDirectoryHandle(OPFS_DIR, { create: true });
+async function readOPFS<T>(name: string, fallback: T): Promise<ReadResult<T>> {
   try {
-    const fileHandle = await dir.getFileHandle(fileName(name));
-    const file = await fileHandle.getFile();
-    const text = await file.text();
-    return JSON.parse(text) as T;
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle(OPFS_DIR, { create: true });
+    let handle: FileSystemFileHandle;
+    try {
+      handle = await dir.getFileHandle(fileName(name));
+    } catch (err) {
+      return isNotFound(err) ? { status: "missing" } : { status: "unreadable" };
+    }
+    const file = await handle.getFile();
+    return parse(await file.text(), fallback);
   } catch {
-    // File doesn't exist yet — return fallback.
-    return fallback;
+    return { status: "unreadable" };
   }
 }
 
 async function saveToOPFS<T>(name: string, value: T): Promise<void> {
+  await writeTextOPFS(fileName(name), JSON.stringify(value));
+}
+
+async function writeTextOPFS(file: string, text: string): Promise<void> {
   const root = await navigator.storage.getDirectory();
   const dir = await root.getDirectoryHandle(OPFS_DIR, { create: true });
-  const fileHandle = await dir.getFileHandle(fileName(name), { create: true });
+  const fileHandle = await dir.getFileHandle(file, { create: true });
   const writable = await (
     fileHandle as FileSystemFileHandle & {
       createWritable: () => Promise<FileSystemWritableFileStream>;
     }
   ).createWritable();
-  await writable.write(JSON.stringify(value));
+  await writable.write(text);
   await writable.close();
+}
+
+function isNotFound(err: unknown): boolean {
+  return (
+    typeof err === "object" && err !== null && (err as { name?: string }).name === "NotFoundError"
+  );
+}
+
+/** Keep a damaged file under a new name, so a later save can't destroy it. */
+async function setAsideOPFS(name: string, text: string): Promise<void> {
+  let savedAs: string | undefined;
+  try {
+    savedAs = `${name}.damaged-${stamp()}.json`;
+    await writeTextOPFS(savedAs, text);
+  } catch {
+    savedAs = undefined;
+  }
+  reportProblem({ kind: "corrupt", name, rescueText: text, ...(savedAs ? { savedAs } : {}) });
 }
 
 async function deleteFromOPFS(name: string): Promise<void> {
@@ -131,27 +212,58 @@ async function deleteFromOPFS(name: string): Promise<void> {
 // localStorage fallback implementation
 // ---------------------------------------------------------------------------
 
-function loadFromLocalStorage<T>(name: string, fallback: T): T {
+function readLocal<T>(name: string, fallback: T): ReadResult<T> {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(storageKey(name));
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    raw = window.localStorage.getItem(storageKey(name));
   } catch {
-    return fallback;
+    return { status: "missing" };
   }
+  return raw === null ? { status: "missing" } : parse(raw, fallback);
 }
 
-function saveToLocalStorage<T>(name: string, value: T): void {
+async function setAsideLocal(name: string, text: string): Promise<void> {
+  let savedAs: string | undefined;
   try {
-    window.localStorage.setItem(storageKey(name), JSON.stringify(value));
+    savedAs = `${storageKey(name)}:damaged-${stamp()}`;
+    window.localStorage.setItem(savedAs, text);
+    // Only once the copy exists, so the original is never lost.
+    window.localStorage.removeItem(storageKey(name));
   } catch {
-    // Quota exceeded — swallow.
+    savedAs = undefined;
   }
+  reportProblem({ kind: "corrupt", name, rescueText: text, ...(savedAs ? { savedAs } : {}) });
 }
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+/** Parse saved text. Empty text counts as nothing saved. */
+function parse<T>(text: string, fallback: T): ReadResult<T> {
+  if (text.trim() === "") return { status: "missing" };
+  try {
+    const value: unknown = JSON.parse(text);
+    return hasSameShape(value, fallback)
+      ? { status: "ok", value: value as T }
+      : { status: "corrupt", text };
+  } catch {
+    return { status: "corrupt", text };
+  }
+}
+
+/** Valid JSON of the wrong kind (an object where a list belongs) would crash the app. */
+function hasSameShape(value: unknown, fallback: unknown): boolean {
+  if (Array.isArray(fallback)) return Array.isArray(value);
+  if (fallback !== null && typeof fallback === "object") {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  return typeof value === typeof fallback;
+}
+
+function stamp(): string {
+  return new Date().toISOString().replace(/[:.]/g, "-");
+}
 
 function fileName(name: string): string {
   return `${name}.json`;

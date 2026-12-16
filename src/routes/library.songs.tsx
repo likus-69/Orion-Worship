@@ -16,6 +16,7 @@ import {
   type SongEditorInput,
 } from "@/lib/song-library";
 import { useSongLibrary } from "@/hooks/use-song-library";
+import { StorageBanner } from "@/components/storage-banner";
 import { SongEditorDialog } from "@/components/SongEditorDialog";
 
 const title = "Song Library — Orion Worship";
@@ -87,6 +88,7 @@ function SongLibraryRoute() {
 
   return (
     <div className="flex h-screen flex-col bg-background">
+      <StorageBanner />
       {/* Header */}
       <header className="flex shrink-0 items-center gap-2 border-b border-hairline bg-panel px-3 py-2.5">
         <Link
