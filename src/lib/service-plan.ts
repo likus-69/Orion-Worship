@@ -1,4 +1,5 @@
 // Pure operations on the service plan (the ordered list of service items).
+import { songToServiceItem, type Song } from "./song-library";
 import type { ServiceItem } from "./service-tab";
 
 /** Stored as the current slide when nothing is meant to be on screen. */
@@ -45,4 +46,26 @@ export function neighbourOf(items: ServiceItem[], id: string): ServiceItem | und
   if (at === -1) return undefined;
   const hasSlides = (item: ServiceItem) => item.slides.length > 0;
   return items.slice(at + 1).find(hasSlides) ?? items.slice(0, at).reverse().find(hasSlides);
+}
+
+/**
+ * Replace the plan's copy of an edited song with a fresh one built from the
+ * library. Returns the same list when the song isn't in the plan.
+ */
+export function refreshSongItem(items: ServiceItem[], song: Song): ServiceItem[] {
+  const fresh = songToServiceItem(song);
+  if (!items.some((item) => item.id === fresh.id)) return items;
+  return items.map((item) => (item.id === fresh.id ? fresh : item));
+}
+
+/**
+ * Which slide of the rebuilt item should stay on screen. Keeps the same slide
+ * when it still exists, otherwise the one in the same position (or the last),
+ * so editing a song never makes the output jump to another item.
+ */
+export function carrySlideId(before: ServiceItem, after: ServiceItem, slideId: string): string {
+  const at = before.slides.findIndex((slide) => slide.id === slideId);
+  if (at === -1 || after.slides.some((slide) => slide.id === slideId)) return slideId;
+  const kept = after.slides[Math.min(at, after.slides.length - 1)];
+  return kept ? kept.id : NO_SLIDE;
 }

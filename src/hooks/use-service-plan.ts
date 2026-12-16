@@ -10,7 +10,7 @@ import { createOPFSStore, useOPFSStoreValue } from "@/lib/opfs-store";
 // Cross-tab sync is handled inside the store (see opfs-store.ts) — two
 // operator windows open on the same origin will see the same plan.
 
-const servicePlanStore = createOPFSStore<ServiceItem[]>({
+export const servicePlanStore = createOPFSStore<ServiceItem[]>({
   name: "service-plan",
   storageEventKey: "orion-worship:service-plan:v1",
   fallback: serviceItems,

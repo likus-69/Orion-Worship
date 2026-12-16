@@ -26,7 +26,7 @@ export type PresentationState = {
   backgroundId?: string | null;
 };
 
-const presentationStateStore = createOPFSStore<PresentationState>({
+export const presentationStateStore = createOPFSStore<PresentationState>({
   name: "presentation-state",
   storageEventKey: "orion-worship:presentation-state:v1",
   fallback: { currentSlideId: DEFAULT_SLIDE_ID, live: true },

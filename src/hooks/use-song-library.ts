@@ -7,6 +7,7 @@ import {
   type Song,
   type SongEditorInput,
 } from "@/lib/song-library";
+import { applySongEditToPlan } from "@/lib/apply-song-edit";
 import { createOPFSStore, useOPFSStoreValue } from "@/lib/opfs-store";
 
 // ---------------------------------------------------------------------------
@@ -51,9 +52,10 @@ export function useSongLibrary() {
   }, []);
 
   const updateUserSong = React.useCallback((id: string, input: SongEditorInput) => {
-    userSongsStore.set((prev) =>
-      prev.map((s) => (s.id === id ? buildSongFromInput(input, id) : s)),
-    );
+    const updated = buildSongFromInput(input, id);
+    userSongsStore.set((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    // The service plan keeps its own copy of each song's slides, so refresh it.
+    applySongEditToPlan(updated);
   }, []);
 
   const deleteUserSong = React.useCallback((id: string) => {
