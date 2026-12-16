@@ -16,6 +16,7 @@ import { Label } from "@/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 import { Textarea } from "@/ui/textarea";
 import { cn } from "@/lib/utils";
+import { formatTags, parseTags } from "@/lib/tags";
 import {
   parseSongLyrics,
   songCategories,
@@ -63,12 +64,15 @@ export function SongEditorDialog({ open, onOpenChange, song, onSave }: Props) {
     song ? songToInput(song) : EMPTY_INPUT,
   );
   const [submitted, setSubmitted] = useState(false);
+  // Keep the raw text of the Tags box so typing "a," or "a, " isn't swallowed.
+  const [tagsText, setTagsText] = useState(() => formatTags(song?.tags ?? []));
 
   // Reset the form whenever the dialog opens or the target song changes so
   // toggling between create / edit doesn't leak state.
   React.useEffect(() => {
     if (open) {
       setInput(song ? songToInput(song) : EMPTY_INPUT);
+      setTagsText(formatTags(song?.tags ?? []));
       setSubmitted(false);
     }
   }, [open, song]);
@@ -192,16 +196,11 @@ export function SongEditorDialog({ open, onOpenChange, song, onSave }: Props) {
                 </Label>
                 <Input
                   id="song-tags"
-                  value={input.tags.join(", ")}
-                  onChange={(e) =>
-                    set(
-                      "tags",
-                      e.target.value
-                        .split(",")
-                        .map((t) => t.trim())
-                        .filter(Boolean),
-                    )
-                  }
+                  value={tagsText}
+                  onChange={(e) => {
+                    setTagsText(e.target.value);
+                    set("tags", parseTags(e.target.value));
+                  }}
                   placeholder="grace, classic, worship"
                   className="h-8 bg-panel-raised/60 text-[13px] ring-hairline"
                 />
