@@ -5,6 +5,7 @@ import { useIdleChrome } from "@/hooks/use-idle-chrome";
 import { usePresenterKeys } from "@/hooks/use-presenter-keys";
 import { SlideView } from "@/components/slideview";
 import { onScreenIndex } from "@/lib/service-plan";
+import { useMediaLibrary } from "@/hooks/use-media-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { usePresentationState } from "@/hooks/use-presentation-state";
 
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/present")({
 
 function PresentRoute() {
   const { items, hydrated: planHydrated } = useServicePlan();
-  const { currentSlideId, live, hydrated, setCurrentSlideId, toggleLive } = usePresentationState();
+  const { currentSlideId, live, hydrated, backgroundId, setCurrentSlideId, toggleLive } =
+    usePresentationState();
+  const { media } = useMediaLibrary();
+  const background = media.find((m) => m.id === backgroundId);
   const chrome = useIdleChrome();
   // Stay black until saved state has loaded, so a blacked-out or different
   // slide never flashes up on the projector.
@@ -98,7 +102,7 @@ function PresentRoute() {
       onClick={() => go(index + 1)}
       role="presentation"
     >
-      {visible && current && <SlideView slide={current} scale="full" />}
+      {visible && current && <SlideView slide={current} scale="full" background={background} />}
       {/* Operator controls: only while the mouse moves, never for the audience. */}
       {chrome && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">

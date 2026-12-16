@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Grid2x2, List, ZoomIn, ZoomOut } from "lucide-react";
 import {
   serviceItems as defaultServiceItems,
+  type MediaItem,
   type ServiceItem,
   type SlideKind,
 } from "@/lib/service-data";
@@ -13,8 +14,10 @@ type Props = {
   activeItemId: string;
   currentSlideId: string;
   onSelectSlide: (id: string) => void;
-  activeMediaId: string;
+  activeMediaId: string | null;
   onSelectMedia: (id: string) => void;
+  /** The chosen background, drawn on the slide thumbnails. */
+  background?: MediaItem | undefined;
   /** Overrides the static service plan when the operator adds songs at runtime. */
   serviceItems?: ServiceItem[];
 };
@@ -76,6 +79,7 @@ export function CenterPanel({
   onSelectSlide,
   activeMediaId,
   onSelectMedia,
+  background,
   serviceItems,
 }: Props) {
   const items = serviceItems ?? defaultServiceItems;
@@ -178,7 +182,7 @@ export function CenterPanel({
                   )}
                 >
                   <div className="relative aspect-video w-full overflow-hidden">
-                    <SlideView slide={slide} scale="thumb" />
+                    <SlideView slide={slide} scale="thumb" background={background} />
                     <span className="absolute left-1 top-1 rounded bg-black/60 px-1 py-0.5 text-[9px] font-semibold tabular-nums text-white/90">
                       {i + 1}
                     </span>
@@ -248,7 +252,12 @@ export function CenterPanel({
 
       {/* Media strip at bottom */}
       <div className="shrink-0 border-t border-hairline bg-panel px-3 py-2">
-        <p className="eyebrow mb-1.5">Media & Backgrounds</p>
+        <p className="eyebrow mb-1.5">
+          Media & Backgrounds
+          <span className="ml-2 normal-case tracking-normal text-muted-foreground/70">
+            Click one for every slide · click again to clear
+          </span>
+        </p>
         <div className="flex gap-2 overflow-x-auto pb-1 scroll-slim">
           {media.map((m) => (
             <button

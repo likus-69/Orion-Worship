@@ -8,7 +8,7 @@ import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { StorageBanner } from "@/components/storage-banner";
 import { Toolbar, type TabId } from "@/components/toolbar";
-import { mediaItems, serviceItems } from "@/lib/service-data";
+import { serviceItems } from "@/lib/service-data";
 import {
   moveItem,
   neighbourOf,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/service-plan";
 import { songToServiceItem, type Song } from "@/lib/song-library";
 import { useServicePlan } from "@/hooks/use-service-plan";
+import { useMediaLibrary } from "@/hooks/use-media-library";
 import { usePresentationState } from "@/hooks/use-presentation-state";
 
 const title = "Orion Worship — Church Presentation Software";
@@ -45,9 +46,13 @@ function Index() {
   const { items, setItems, resetPlan } = useServicePlan();
   // `currentSlideId` is shared with the `/present` route via OPFS so the
   // operator window and a present window open in another tab stay in sync.
-  const { currentSlideId, live, setCurrentSlideId, toggleLive } = usePresentationState();
+  const { currentSlideId, live, backgroundId, setCurrentSlideId, setBackgroundId, toggleLive } =
+    usePresentationState();
+  const { media } = useMediaLibrary();
+  // Clicking the chosen background again clears it.
+  const selectBackground = (id: string) => setBackgroundId(id === backgroundId ? null : id);
+  const background = media.find((m) => m.id === backgroundId);
   const [activeItemId, setActiveItemId] = useState(serviceItems[1]!.id);
-  const [activeMediaId, setActiveMediaId] = useState(mediaItems[0]!.id);
   const [tab, setTab] = useState<TabId | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -187,8 +192,9 @@ function Index() {
             const slideIndex = slideIndexById.get(id);
             if (slideIndex !== undefined) goTo(slideIndex);
           }}
-          activeMediaId={activeMediaId}
-          onSelectMedia={setActiveMediaId}
+          activeMediaId={backgroundId}
+          background={background}
+          onSelectMedia={selectBackground}
           serviceItems={items}
         />
         <OutputPanel
@@ -205,8 +211,9 @@ function Index() {
                 ? "Nothing on screen"
                 : "No slides"
           }
-          activeMediaId={activeMediaId}
-          onSelectMedia={setActiveMediaId}
+          activeMediaId={backgroundId}
+          background={background}
+          onSelectMedia={selectBackground}
         />
       </div>
 
@@ -214,6 +221,7 @@ function Index() {
         <PresentOverlay
           slide={current}
           live={live}
+          background={background}
           index={index}
           total={flatSlides.length}
           onNext={() => goTo(index + 1)}

@@ -1,11 +1,14 @@
 import { useMemo } from "react";
 
-import type { FlatSlide } from "@/lib/service-data";
+import type { FlatSlide, MediaItem } from "@/lib/service-data";
+import { slideBackground } from "@/lib/slide-background";
 
 type Props = {
   slide: FlatSlide | undefined;
   /** 1 = full presentation size, smaller for thumbnails/previews */
   scale?: "thumb" | "preview" | "full";
+  /** Drawn behind the text. Without one, each kind of slide keeps its own look. */
+  background?: MediaItem | undefined;
 };
 
 const sizes = {
@@ -32,8 +35,9 @@ const sizes = {
   },
 } as const;
 
-export function SlideView({ slide, scale = "preview" }: Props) {
+export function SlideView({ slide, scale = "preview", background }: Props) {
   const s = sizes[scale];
+  const custom = useMemo(() => slideBackground(background), [background]);
   const lineMarkup = useMemo(
     () =>
       slide && slide.kind !== "blank"
@@ -51,16 +55,31 @@ export function SlideView({ slide, scale = "preview" }: Props) {
   }
 
   const onPaper = slide.kind === "lyrics" || slide.kind === "scripture";
+  // Dark text on a light background; the default look is light only for lyrics and scripture.
+  const light = custom ? custom.light : onPaper;
 
   return (
     <div
+      style={custom?.style}
       className={`relative flex h-full w-full flex-col items-center justify-center text-center ${s.pad} ${
-        onPaper ? "bg-paper text-paper-ink" : "bg-[#0a0e18] text-foreground"
+        custom
+          ? light
+            ? "text-paper-ink"
+            : "text-foreground [text-shadow:0_2px_14px_rgb(0_0_0/0.45)]"
+          : onPaper
+            ? "bg-paper text-paper-ink"
+            : "bg-[#0a0e18] text-foreground"
       }`}
     >
-      {!onPaper && <div className="stage-wash pointer-events-none absolute inset-0 opacity-70" />}
+      {!custom && !onPaper && (
+        <div className="stage-wash pointer-events-none absolute inset-0 opacity-70" />
+      )}
       <div className="relative">
-        <p className={`eyebrow ${s.label} ${onPaper ? "text-paper-ink/45" : "text-beam/80"}`}>
+        <p
+          className={`eyebrow ${s.label} ${
+            light ? "text-paper-ink/45" : custom ? "text-foreground/70" : "text-beam/80"
+          }`}
+        >
           {slide.itemTitle} · {slide.label}
         </p>
         <div className={s.gap}>
@@ -78,7 +97,7 @@ export function SlideView({ slide, scale = "preview" }: Props) {
         {slide.attribution && (
           <p
             className={`${s.gap} ${s.attr} ${
-              onPaper ? "text-paper-ink/45" : "text-muted-foreground"
+              light ? "text-paper-ink/45" : custom ? "text-foreground/80" : "text-muted-foreground"
             }`}
           >
             {slide.attribution}

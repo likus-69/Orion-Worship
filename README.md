@@ -31,8 +31,12 @@ workspace with slide navigation, media selection, and live display controls.
 - **Scripture, lyrics, and sermon content** — first-class slide kinds
   (`title`, `lyrics`, `scripture`, `sermon`, `blank`) with attribution
   support (e.g. verse references, hymn authorship).
-- **Media selection** — background visuals (stage wash, golden hour, deep
-  indigo, linen paper, etc.) bundled as SVG and applied to slides.
+- **Media selection** — pick a background (stage wash, golden hour, deep
+  indigo, linen paper, etc., bundled as SVG) and it is drawn behind every slide
+  in the workspace, the full-screen overlay and the `/present` window. Click it
+  again to go back to each slide's own look. Text turns dark or light to stay
+  readable, and a background you add with a gradient like
+  `from-[#ff8800] to-[#880000]` works too.
 - **Live output panel** — a right-panel preview of the current and next
   slide with a LIVE / STANDBY indicator.
 - **Presentation overlay** — full-screen display mode with arrow-key/space

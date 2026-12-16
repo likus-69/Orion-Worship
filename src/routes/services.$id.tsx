@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { ArrowLeft } from "lucide-react";
 
-import { mediaItems } from "@/lib/service-data";
+import { useMediaLibrary } from "@/hooks/use-media-library";
+import { usePresentationState } from "@/hooks/use-presentation-state";
 import { useServicePlan } from "@/hooks/use-service-plan";
 import { SlideView } from "@/components/slideview";
 
@@ -26,7 +27,9 @@ function ServiceItemRoute() {
   const { items } = useServicePlan();
 
   const item = useMemo(() => items.find((it) => it.id === id), [items, id]);
-  const activeMedia = useMemo(() => mediaItems.find((m) => m.id === "md-1") ?? mediaItems[0]!, []);
+  const { backgroundId } = usePresentationState();
+  const { media } = useMediaLibrary();
+  const background = media.find((m) => m.id === backgroundId);
 
   if (!item) {
     return (
@@ -85,6 +88,7 @@ function ServiceItemRoute() {
                     <SlideView
                       slide={{ ...slide, itemId: item.id, itemTitle: item.title }}
                       scale="thumb"
+                      background={background}
                     />
                   </div>
                 </div>
@@ -114,16 +118,22 @@ function ServiceItemRoute() {
           )}
 
           <div className="mt-8">
-            <p className="eyebrow mb-2">Default background</p>
-            <div className="flex items-center gap-3">
-              <div
-                className={`size-12 rounded ring-1 ring-hairline bg-gradient-to-br ${activeMedia.tone}`}
-              />
-              <div>
-                <p className="text-[13px] font-medium">{activeMedia.name}</p>
-                <p className="text-[11px] text-muted-foreground">{activeMedia.type}</p>
+            <p className="eyebrow mb-2">Background</p>
+            {background ? (
+              <div className="flex items-center gap-3">
+                <div
+                  className={`size-12 rounded ring-1 ring-hairline bg-gradient-to-br ${background.tone}`}
+                />
+                <div>
+                  <p className="text-[13px] font-medium">{background.name}</p>
+                  <p className="text-[11px] text-muted-foreground">{background.type}</p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <p className="text-[12px] text-muted-foreground">
+                None chosen. Each slide uses its own look.
+              </p>
+            )}
           </div>
         </div>
       </div>

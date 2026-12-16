@@ -22,6 +22,8 @@ export type PresentationState = {
   currentSlideId: string;
   /** False while the output is blacked out. */
   live: boolean;
+  /** The chosen slide background (a media item id), or none. Missing in older saved state. */
+  backgroundId?: string | null;
 };
 
 const presentationStateStore = createOPFSStore<PresentationState>({
@@ -35,6 +37,7 @@ const presentationStateStore = createOPFSStore<PresentationState>({
  *
  * - `currentSlideId` — the slide the present window should be showing.
  * - `live` — false while the operator has blacked out the output.
+ * - `backgroundId` — the media item behind every slide, or null for each slide's own look.
  * - `hydrated` — false until the saved state has been loaded.
  */
 export function usePresentationState() {
@@ -49,8 +52,14 @@ export function usePresentationState() {
     presentationStateStore.set((prev) => ({ ...prev, live: prev.live === false }));
   }, []);
 
+  const setBackgroundId = React.useCallback((id: string | null) => {
+    presentationStateStore.set((prev) => ({ ...prev, backgroundId: id }));
+  }, []);
+
   return {
     currentSlideId: value.currentSlideId,
+    backgroundId: value.backgroundId ?? null,
+    setBackgroundId,
     live: value.live !== false,
     hydrated,
     setCurrentSlideId,

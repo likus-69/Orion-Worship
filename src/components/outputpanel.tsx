@@ -13,7 +13,7 @@ import {
   Plus,
   Check,
 } from "lucide-react";
-import type { FlatSlide, SlideKind } from "@/lib/service-data";
+import type { FlatSlide, MediaItem, SlideKind } from "@/lib/service-data";
 import { mediaItems } from "@/lib/service-data";
 import { cn } from "@/lib/utils";
 import { SlideView } from "./slideview";
@@ -27,8 +27,10 @@ type Props = {
   onNext: () => void;
   onPrev: () => void;
   position: string;
-  activeMediaId: string;
+  activeMediaId: string | null;
   onSelectMedia: (id: string) => void;
+  /** The chosen background, drawn behind the slides. */
+  background?: MediaItem | undefined;
 };
 
 type InspectorTabId = "text" | "align" | "color" | "transform";
@@ -43,6 +45,7 @@ export function OutputPanel({
   position,
   activeMediaId,
   onSelectMedia,
+  background,
 }: Props) {
   const [activeTab, setActiveTab] = useState<InspectorTabId>("text");
 
@@ -73,7 +76,7 @@ export function OutputPanel({
         </div>
         <div className="aspect-video w-full overflow-hidden rounded ring-1 ring-hairline">
           {live ? (
-            <SlideView slide={current} scale="preview" />
+            <SlideView slide={current} scale="preview" background={background} />
           ) : (
             <div className="h-full w-full bg-[#06080d]" />
           )}
@@ -117,7 +120,7 @@ export function OutputPanel({
       <div className="shrink-0 px-2.5 py-2">
         <p className="eyebrow mb-1.5">Up Next</p>
         <div className="aspect-video w-full overflow-hidden rounded opacity-70 ring-1 ring-hairline">
-          <SlideView slide={next} scale="preview" />
+          <SlideView slide={next} scale="preview" background={background} />
         </div>
       </div>
 
@@ -286,7 +289,7 @@ function MediaBin({
   activeMediaId,
   onSelectMedia,
 }: {
-  activeMediaId: string;
+  activeMediaId: string | null;
   onSelectMedia: (id: string) => void;
 }) {
   const { media } = useMediaLibrary();

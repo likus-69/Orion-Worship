@@ -2,13 +2,14 @@ import { useEffect, useRef } from "react";
 
 import { useIdleChrome } from "@/hooks/use-idle-chrome";
 import { usePresenterKeys } from "@/hooks/use-presenter-keys";
-import type { FlatSlide } from "@/lib/service-data";
+import type { FlatSlide, MediaItem } from "@/lib/service-data";
 import { SlideView } from "./slideview";
 
 type Props = {
   slide: FlatSlide | undefined;
   /** False blacks out the output. */
   live: boolean;
+  background?: MediaItem | undefined;
   index: number;
   total: number;
   onNext: () => void;
@@ -20,6 +21,7 @@ type Props = {
 export function PresentOverlay({
   slide,
   live,
+  background,
   index,
   total,
   onNext,
@@ -71,7 +73,7 @@ export function PresentOverlay({
       className={`fixed inset-0 z-50 bg-black ${chrome ? "" : "cursor-none"}`}
       onClick={onNext}
     >
-      {live && <SlideView slide={slide} scale="full" />}
+      {live && <SlideView slide={slide} scale="full" background={background} />}
       {chrome && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between px-6 py-4 text-xs text-white/40">
           <span>
