@@ -59,11 +59,21 @@ self.addEventListener("fetch", (event) => {
       });
       if (cached) return cached;
 
-      const response = await fetch(request);
-      if (response.ok && response.type === "basic") {
-        await cache.put(request, response.clone());
+      try {
+        const response = await fetch(request);
+        if (response.ok && response.type === "basic") {
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch (error) {
+        // Offline on a page we haven't saved (e.g. a service item opened for
+        // the first time): open the workspace, which holds all the same data.
+        if (request.mode === "navigate") {
+          const shell = await cache.match("/", { ignoreVary: true });
+          if (shell) return shell;
+        }
+        throw error;
       }
-      return response;
     })(),
   );
 });
