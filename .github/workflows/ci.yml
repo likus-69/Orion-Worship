@@ -61,8 +61,14 @@ jobs:
       - name: Install Chromium
         run: bunx playwright install --with-deps chromium
 
-      - name: Smoke tests
-        run: bun run test:e2e
+      - name: Download Electron
+        run: node node_modules/electron/install.js
+
+      - name: Build the app
+        run: bun run build
+
+      - name: Smoke tests (browser and desktop app)
+        run: xvfb-run -a bun run test:e2e
 
       - name: Upload report on failure
         if: failure()

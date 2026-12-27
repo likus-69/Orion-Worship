@@ -193,7 +193,7 @@ export function SongLibraryDialog({ open, onOpenChange, onAddSong }: Props) {
             </div>
             <DialogDescription className="text-[12px]">
               Search the catalogue, preview the lyrics, and add a song to the service plan. Songs
-              you create are saved to your browser and persist across sessions.
+              you create are saved on this computer and persist across sessions.
             </DialogDescription>
             <input
               ref={fileInputRef}

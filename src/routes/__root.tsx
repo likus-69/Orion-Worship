@@ -5,17 +5,12 @@ import {
   createRootRouteWithContext,
   useRouter,
   HeadContent,
-  Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
-
-import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/ui/sonner";
 
 // Bundle fonts locally via @fontsource so the app works fully offline.
 // These imports generate @font-face rules that point to bundled woff2 files
-// in the build output, which the PWA service worker precaches.
+// in the build output, so the installed app never needs the internet.
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
 import "@fontsource/inter/600.css";
@@ -48,9 +43,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -85,73 +77,19 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Orion Worship — Church Presentation Software" },
-      {
-        name: "description",
-        content:
-          "Offline-first church presentation software for worship services, scripture, lyrics, and sermon slides. Runs fully offline as a PWA.",
-      },
-      { name: "author", content: "Orion Worship" },
-      { property: "og:title", content: "Orion Worship" },
-      {
-        property: "og:description",
-        content:
-          "Offline-first church presentation software for worship services, scripture, lyrics, and sermon slides.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@OrionWorship" },
-    ],
-    links: [
-      {
-        rel: "stylesheet",
-        href: appCss,
-      },
-      { rel: "icon", href: "/icons/icon-192.png", type: "image/png" },
-      { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-    ],
+    meta: [{ title: "Orion Worship — Church Presentation Software" }],
   }),
-  shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,
   errorComponent: ErrorComponent,
 });
 
-function RootShell({ children }: { children: ReactNode }) {
-  return (
-    <html lang="en">
-      <head>
-        <HeadContent />
-      </head>
-      <body>
-        {children}
-        <Scripts />
-      </body>
-    </html>
-  );
-}
-
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
-  // Register the service worker for offline support. Only runs in the
-  // browser (not SSR) and only in production builds.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (!("serviceWorker" in navigator)) return;
-    // Skip in dev to avoid caching dev assets.
-    if (import.meta.env.DEV) return;
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-      // Registration failed — app still works online, just not offline.
-    });
-  }, []);
-
   return (
     <QueryClientProvider client={queryClient}>
+      <HeadContent />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
       <Toaster richColors position="bottom-right" />

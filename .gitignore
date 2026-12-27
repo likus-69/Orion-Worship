@@ -35,3 +35,6 @@ blob-report/
 *.njsproj
 *.sln
 *.sw?
+
+# Desktop installers
+release/
