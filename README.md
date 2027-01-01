@@ -25,7 +25,7 @@ slide navigation, media selection, and live display controls.
   Includes fuzzy search by title, author, or lyrics, and one-click conversion
   of a song into presentation slides.
 - **User-authored songs** — add, edit, and delete your own songs; they are
-  persisted to OPFS and merged with the seed catalogue at runtime.
+  saved on this computer and merged with the seed catalogue at runtime.
 - **Playlists** — predefined song sets for common service types (Sunday
   morning, youth night, communion, Christmas Eve).
 - **Scripture, lyrics, and sermon content** — first-class slide kinds
@@ -59,8 +59,8 @@ slide navigation, media selection, and live display controls.
 - **react-hook-form** + **zod** for forms and validation
 - **recharts**, **embla-carousel**, **cmdk**, **vaul**, **sonner**,
   **lucide-react**
-- **OPFS** (`navigator.storage.getDirectory`) for on-device persistence,
-  with a `localStorage` fallback for older browsers
+- Plain `.json` files on disk for persistence (via the Electron shell); in a
+  development browser, OPFS with a `localStorage` fallback
 - **ESLint** + **Prettier**
 - **Vitest** (unit) + **Playwright** (smoke) for tests
 
@@ -70,7 +70,7 @@ The app is built around a single presentation workspace at `/`. The
 workspace composes three panels (`LeftPanel`, `CenterPanel`, `OutputPanel`)
 plus a `Toolbar` and a conditional `PresentOverlay`.
 
-State flows through three OPFS-backed hooks, each implemented with
+State flows through three file-backed hooks, each implemented with
 `useSyncExternalStore` so mutations are visible instantly across every
 component instance and across browser tabs:
 
@@ -80,8 +80,8 @@ component instance and across browser tabs:
 | `useSongLibrary`  | `user-songs`   | User-authored songs (seed + user)    |
 | `useMediaLibrary` | `user-media`   | User-added media items (seed + user) |
 
-All three persist to OPFS via `src/lib/opfs-storage.ts`, which falls back to
-`localStorage` when OPFS is unavailable (older browsers, private browsing).
+All three persist through `src/lib/opfs-storage.ts`: to files in the desktop
+app, or to OPFS (then `localStorage`) when running in a browser.
 Windows share changes over a `BroadcastChannel`, falling back to the
 `storage` event in browsers without it.
 
@@ -119,12 +119,12 @@ slide pipeline.
 │   │   ├── SongEditorDialog.tsx
 │   │   └── SongLibraryDialog.tsx
 │   ├── hooks/
-│   │   ├── use-media-library.ts   # OPFS-backed external store
-│   │   ├── use-service-plan.ts    # OPFS-backed external store
-│   │   ├── use-song-library.ts    # OPFS-backed external store
+│   │   ├── use-media-library.ts   # File-backed external store
+│   │   ├── use-service-plan.ts    # File-backed external store
+│   │   ├── use-song-library.ts    # File-backed external store
 │   │   └── use-mobile.tsx
 │   ├── lib/
-│   │   ├── opfs-storage.ts        # OPFS + localStorage fallback
+│   │   ├── opfs-storage.ts        # Data files (desktop) / OPFS + localStorage (browser)
 │   │   ├── service-data.ts        # Seed service items, media, playlists
 │   │   ├── service-tab.ts         # ServiceItem / Slide / MediaItem types
 │   │   ├── song-library.ts        # Song catalogue + songsToSlides + search
@@ -148,7 +148,9 @@ slide pipeline.
 ├── vite.config.ts         # Vite + router + Tailwind plugins
 ├── index.html
 ├── electron/
-│   └── main.cjs           # Desktop shell: windows, projector screen
+│   ├── main.cjs           # Desktop shell: windows, projector screen, data IPC
+│   ├── preload.cjs        # The few things the app page may ask the shell to do
+│   └── data.cjs           # Data files and backups on disk (no Electron imports)
 ├── package.json
 ├── bun.lock
 └── README.md
@@ -161,10 +163,16 @@ Orion Worship is designed to run on a Sunday morning with no internet.
 - **App files**: the app is bundled into the installer and opens from the
   computer. Nothing is downloaded at run time.
 - **Fonts**: bundled locally via `@fontsource/inter` and `@fontsource/fraunces`.
-- **User data** (songs, service plans, media): saved as JSON files by the
-  app's built-in storage (the Origin Private File System, `orion-worship/*.json`)
-  in the app's data folder, and kept between runs. Moving the data to a plain
-  folder such as `Documents/Orion Worship` is planned.
+- **User data** (songs, service plans, media): saved as plain `.json` files in
+  `Documents\Orion Worship\data`, so they are easy to find, copy and back up.
+  Files are written safely (a crash never leaves half a file), a damaged file
+  is kept aside instead of being overwritten, and a file that can't be read
+  is never overwritten. Data from earlier versions that was kept in the app's
+  browser storage is moved into files automatically the first time.
+- **Backups**: the **Data** button in the toolbar can save everything to one
+  backup file and restore it later (also the way to move to another computer).
+  The app also keeps one automatic copy a day (last 7) and a copy before every
+  restore, in `Documents\Orion Worship\backups`.
 
 ## Getting Started
 
@@ -233,7 +241,7 @@ live.
 Implemented and working:
 
 - Three-panel workspace with live preview
-- OPFS-backed persistence for service plan, song library, and media library
+- Service plan, song library and media saved as files in `Documents\Orion Worship`, with backup and restore
 - Cross-tab sync
 - Windows desktop app (Electron) with an installer built on GitHub
 - Song Library with structured sections, search, and add/edit/delete
@@ -241,7 +249,6 @@ Implemented and working:
 
 On the roadmap:
 
-- Keep data in a plain folder (`Documents/Orion Worship`) with backup and restore.
 - A real Bible (several versions), a slide editor, and video/image media.
 - Stage display and phone remote control.
 - Per-service save/load (multiple named services, not just the current plan).

@@ -7,6 +7,7 @@ import { LeftPanel } from "@/components/leftpanel";
 import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { StorageBanner } from "@/components/storage-banner";
+import { DataDialog } from "@/components/DataDialog";
 import { Toolbar, type TabId } from "@/components/toolbar";
 import { serviceItems } from "@/lib/service-data";
 import {
@@ -56,6 +57,7 @@ function Index() {
   const [tab, setTab] = useState<TabId | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [dataOpen, setDataOpen] = useState(false);
 
   // Derive the flat slide list from state so the operator's added songs are
   // immediately navigable in the center + output panels.
@@ -171,8 +173,10 @@ function Index() {
         onPresent={() => setPresenting(true)}
         onResetPlan={handleResetPlan}
         onOpenLibrary={() => setLibraryOpen(true)}
+        onOpenData={() => setDataOpen(true)}
         live={live}
       />
+      <DataDialog open={dataOpen} onOpenChange={setDataOpen} />
 
       <div className="flex min-h-0 flex-1">
         <LeftPanel

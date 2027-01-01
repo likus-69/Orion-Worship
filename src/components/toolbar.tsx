@@ -2,7 +2,7 @@ import {
   MonitorSpeaker,
   LayoutTemplate,
   CircleHelp,
-  UserRound,
+  HardDrive,
   Play,
   RotateCcw,
   Music2,
@@ -10,13 +10,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-export type TabId = "screens" | "layout" | "help" | "account";
+export type TabId = "screens" | "layout" | "help";
 
 export const tabs: { id: TabId; label: string; icon: typeof Play }[] = [
   { id: "screens", label: "Screens", icon: MonitorSpeaker },
   { id: "layout", label: "Layout", icon: LayoutTemplate },
   { id: "help", label: "Help", icon: CircleHelp },
-  { id: "account", label: "Account", icon: UserRound },
 ];
 
 type Props = {
@@ -27,10 +26,20 @@ type Props = {
   onResetPlan?: () => void;
   /** Open the Song Library dialog. */
   onOpenLibrary?: () => void;
+  /** Open the Data dialog (backup, restore, data folder). */
+  onOpenData?: () => void;
   live: boolean;
 };
 
-export function Toolbar({ active, onSelect, onPresent, onResetPlan, onOpenLibrary, live }: Props) {
+export function Toolbar({
+  active,
+  onSelect,
+  onPresent,
+  onResetPlan,
+  onOpenLibrary,
+  onOpenData,
+  live,
+}: Props) {
   return (
     <header className="flex shrink-0 items-center gap-1 border-b border-hairline bg-panel px-2 py-1.5">
       {/* Brand */}
@@ -79,6 +88,17 @@ export function Toolbar({ active, onSelect, onPresent, onResetPlan, onOpenLibrar
         >
           <Music2 className="size-4" />
           <span className="hidden xl:inline">Library</span>
+        </button>
+      )}
+
+      {onOpenData && (
+        <button
+          onClick={onOpenData}
+          title="Data: backup and restore"
+          className="inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-panel-raised/60 hover:text-foreground"
+        >
+          <HardDrive className="size-4" />
+          <span className="hidden xl:inline">Data</span>
         </button>
       )}
 

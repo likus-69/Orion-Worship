@@ -1,3 +1,10 @@
+// Storage module.
+//
+// In the desktop app, every value is a real .json file in
+// Documents\Orion Worship\data (see electron/data.cjs). In a plain browser
+// (development) it uses the Origin Private File System (OPFS) instead, and
+// falls back to localStorage when that is unavailable.
+//
 // Origin Private File System (OPFS) storage module.
 //
 // OPFS provides a persistent, private file system in the browser with a much
@@ -11,6 +18,7 @@
 // All operations are async. Callers should use the `load`/`save` helpers and
 // handle the Promise.
 
+import { getDesktop, type DesktopFiles } from "./desktop";
 import { clearProblem, reportProblem } from "./storage-status";
 
 const OPFS_DIR = "orion-worship";
@@ -32,6 +40,16 @@ function hasOPFS(): boolean {
     typeof navigator.storage !== "undefined" &&
     typeof navigator.storage.getDirectory === "function"
   );
+}
+
+/** The desktop app's file store, when running inside it. */
+function disk(): DesktopFiles | null {
+  return getDesktop()?.files ?? null;
+}
+
+/** Whether there is a main place to keep data (desktop files or OPFS). */
+function hasPrimary(): boolean {
+  return disk() !== null || hasOPFS();
 }
 
 /** Check whether localStorage is available (fallback path). */
@@ -58,12 +76,12 @@ export async function loadJSON<T>(name: string, fallback: T): Promise<T> {
     if (local.status === "ok") return local.value;
     if (local.status === "corrupt") await setAsideLocal(name, local.text);
   }
-  if (hasOPFS()) {
-    let result = await readOPFS(name, fallback);
+  if (hasPrimary()) {
+    let result = await readPrimary(name, fallback);
     if (result.status === "unreadable") {
       // One retry: a read can fail briefly, for example while another window writes.
       await new Promise((resolve) => setTimeout(resolve, 150));
-      result = await readOPFS(name, fallback);
+      result = await readPrimary(name, fallback);
     }
     switch (result.status) {
       case "ok":
@@ -71,7 +89,7 @@ export async function loadJSON<T>(name: string, fallback: T): Promise<T> {
         clearProblem(`unreadable:${name}`);
         return result.value;
       case "corrupt":
-        await setAsideOPFS(name, result.text);
+        await setAsidePrimary(name, result.text);
         return fallback;
       case "unreadable":
         blocked.add(name);
@@ -91,13 +109,13 @@ export async function saveJSON<T>(name: string, value: T): Promise<void> {
   // The saved file couldn't be read; writing now would destroy it.
   if (blocked.has(name)) return;
 
-  const canOPFS = hasOPFS();
+  const canPrimary = hasPrimary();
   const canLocal = hasLocalStorage();
-  if (canOPFS) {
+  if (canPrimary) {
     try {
-      await saveToOPFS(name, value);
+      await savePrimary(name, value);
     } catch {
-      // OPFS error — fall through to localStorage.
+      // Saving to the main place failed — fall back to localStorage.
       return saveToLocal(name, value, canLocal);
     }
     if (canLocal) {
@@ -124,15 +142,15 @@ function saveToLocal<T>(name: string, value: T, canLocal: boolean): void {
     }
   }
   // Nothing to report where there is no storage at all (server rendering).
-  if (!canLocal && !hasOPFS()) return;
+  if (!canLocal && !hasPrimary()) return;
   reportProblem({ kind: "save-failed", name, retry: () => void saveJSON(name, value) });
 }
 
 /** Delete a stored value from both OPFS and localStorage. */
 export async function deleteJSON(name: string): Promise<void> {
-  if (hasOPFS()) {
+  if (hasPrimary()) {
     try {
-      await deleteFromOPFS(name);
+      await deleteFromPrimary(name);
     } catch {
       // ignore
     }
@@ -144,6 +162,62 @@ export async function deleteJSON(name: string): Promise<void> {
       // ignore
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Main storage: desktop files, or OPFS in a browser
+// ---------------------------------------------------------------------------
+
+async function readPrimary<T>(name: string, fallback: T): Promise<ReadResult<T>> {
+  const files = disk();
+  if (!files) return readOPFS(name, fallback);
+  const result = await readDisk(files, name, fallback);
+  if (result.status !== "missing" || !hasOPFS()) return result;
+  // First start with file storage: bring over anything the app saved earlier
+  // in its browser storage, then remove that copy so it can't come back later.
+  const old = await readOPFS(name, fallback);
+  if (old.status !== "ok") return { status: "missing" };
+  try {
+    await files.write(name, JSON.stringify(old.value));
+    await deleteFromOPFS(name).catch(() => {});
+  } catch {
+    // Still usable now; the next save writes the file.
+  }
+  return old;
+}
+
+async function readDisk<T>(files: DesktopFiles, name: string, fallback: T): Promise<ReadResult<T>> {
+  try {
+    const result = await files.read(name);
+    if (result.status === "ok") return parse(result.text, fallback);
+    return result.status === "missing" ? { status: "missing" } : { status: "unreadable" };
+  } catch {
+    return { status: "unreadable" };
+  }
+}
+
+async function savePrimary<T>(name: string, value: T): Promise<void> {
+  const files = disk();
+  if (files) return files.write(name, JSON.stringify(value));
+  return saveToOPFS(name, value);
+}
+
+async function deleteFromPrimary(name: string): Promise<void> {
+  const files = disk();
+  if (files) return files.remove(name);
+  return deleteFromOPFS(name);
+}
+
+async function setAsidePrimary(name: string, text: string): Promise<void> {
+  const files = disk();
+  if (!files) return setAsideOPFS(name, text);
+  let savedAs: string | undefined;
+  try {
+    savedAs = (await files.setAside(name, text)).savedAs;
+  } catch {
+    savedAs = undefined;
+  }
+  reportProblem({ kind: "corrupt", name, rescueText: text, ...(savedAs ? { savedAs } : {}) });
 }
 
 // ---------------------------------------------------------------------------
