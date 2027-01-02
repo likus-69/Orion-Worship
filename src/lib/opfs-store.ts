@@ -45,7 +45,7 @@ export interface OPFSStore<T> {
   set: (next: T | ((prev: T) => T)) => void;
   /** True once the initial OPFS load has completed. */
   isHydrated: () => boolean;
-  /** Promise that resolves with the loaded value on first call. */
+  /** Loads the saved value if needed, then resolves with the current value. */
   ensureLoaded: () => Promise<T>;
 }
 
@@ -59,7 +59,7 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
 
   let cache: T | undefined;
   let loaded = false;
-  let loadPromise: Promise<T> | undefined;
+  let loadPromise: Promise<void> | undefined;
   const listeners = new Set<Listener>();
 
   // Changes made before the initial load finished. They are replayed on top of
@@ -107,8 +107,13 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
   }
 
   function ensureLoaded(): Promise<T> {
-    if (loadPromise) return loadPromise;
-    loadPromise = loadJSON<T>(name, fallback).then((stored) => {
+    // Resolves with the value as it is *now*, not as it was when loading finished.
+    loadPromise ??= load();
+    return loadPromise.then(() => cache as T);
+  }
+
+  function load(): Promise<void> {
+    return loadJSON<T>(name, fallback).then((stored) => {
       let value = received ? received.value : stored;
       for (const change of pending) value = apply(value, change);
       cache = value;
@@ -116,9 +121,7 @@ export function createOPFSStore<T>(options: OPFSStoreOptions<T>): OPFSStore<T> {
       if (pending.length > 0) publish(value);
       pending = [];
       notify();
-      return value;
     });
-    return loadPromise;
   }
 
   function set(next: T | ((prev: T) => T)): void {
@@ -181,13 +184,18 @@ export function useOPFSStoreValue<T>(store: OPFSStore<T>): {
     store.getSnapshot,
     store.getServerSnapshot,
   );
-  const [hydrated, setHydrated] = React.useState(store.isHydrated());
+  // Remember which store finished loading, so switching to another store
+  // reports "not hydrated" until that one has loaded too.
+  const [loadedStore, setLoadedStore] = React.useState<OPFSStore<T> | null>(
+    store.isHydrated() ? store : null,
+  );
+  const hydrated = loadedStore === store || store.isHydrated();
 
   React.useEffect(() => {
     if (hydrated) return;
     let active = true;
     store.ensureLoaded().then(() => {
-      if (active) setHydrated(true);
+      if (active) setLoadedStore(store);
     });
     return () => {
       active = false;

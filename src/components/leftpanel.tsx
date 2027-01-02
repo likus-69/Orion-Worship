@@ -31,6 +31,8 @@ type Props = {
   onMoveItem: (id: string, delta: -1 | 1) => void;
   onRemoveItem: (id: string) => void;
   onAddSong?: (song: Song) => void;
+  /** Switcher for the saved services, shown above the plan. */
+  serviceSwitcher?: React.ReactNode;
   /** Controlled open state for the Song Library dialog (lifted to the route). */
   libraryOpen?: boolean;
   onLibraryOpenChange?: (open: boolean) => void;
@@ -43,6 +45,7 @@ export function LeftPanel({
   onMoveItem,
   onRemoveItem,
   onAddSong,
+  serviceSwitcher,
   libraryOpen = false,
   onLibraryOpenChange,
 }: Props) {
@@ -89,7 +92,16 @@ export function LeftPanel({
             {visibleItems.length}
           </span>
         </div>
-        <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 scroll-slim">
+        {serviceSwitcher}
+        {visibleItems.length === 0 && (
+          <p className="px-3 py-4 text-[12px] text-muted-foreground">
+            This service is empty. Use the Library to add songs.
+          </p>
+        )}
+        <ul
+          aria-label="Service plan"
+          className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 scroll-slim"
+        >
           {visibleItems.map((item, i) => {
             const isActive = item.id === activeItemId;
             return (
@@ -187,7 +199,10 @@ export function LeftPanel({
           </div>
         </div>
 
-        <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 scroll-slim">
+        <ul
+          aria-label="Song library"
+          className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2 scroll-slim"
+        >
           {results.map((song) => (
             <li key={song.id}>
               <button

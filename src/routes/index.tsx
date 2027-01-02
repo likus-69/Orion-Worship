@@ -8,8 +8,10 @@ import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { StorageBanner } from "@/components/storage-banner";
 import { DataDialog } from "@/components/DataDialog";
+import { ServiceSwitcher } from "@/components/ServiceSwitcher";
 import { Toolbar, type TabId } from "@/components/toolbar";
 import { serviceItems } from "@/lib/service-data";
+import { DEFAULT_SERVICE_ID } from "@/lib/services";
 import {
   moveItem,
   neighbourOf,
@@ -19,7 +21,13 @@ import {
   restoreItem,
 } from "@/lib/service-plan";
 import { songToServiceItem, type Song } from "@/lib/song-library";
-import { useServicePlan } from "@/hooks/use-service-plan";
+import {
+  createService,
+  deleteService,
+  renameActiveService,
+  switchService,
+} from "@/hooks/service-actions";
+import { useServicePlan, useServices } from "@/hooks/use-service-plan";
 import { useMediaLibrary } from "@/hooks/use-media-library";
 import { usePresentationState } from "@/hooks/use-presentation-state";
 
@@ -44,7 +52,8 @@ export const Route = createFileRoute("/")({
 function Index() {
   // Persist the service plan to OPFS so songs added during a service survive a
   // page refresh. See hooks/use-service-plan.ts for details.
-  const { items, setItems, resetPlan } = useServicePlan();
+  const { items, setItems, resetPlan, service } = useServicePlan();
+  const { services } = useServices();
   // `currentSlideId` is shared with the `/present` route via OPFS so the
   // operator window and a present window open in another tab stay in sync.
   const { currentSlideId, live, backgroundId, setCurrentSlideId, setBackgroundId, toggleLive } =
@@ -53,7 +62,12 @@ function Index() {
   // Clicking the chosen background again clears it.
   const selectBackground = (id: string) => setBackgroundId(id === backgroundId ? null : id);
   const background = media.find((m) => m.id === backgroundId);
-  const [activeItemId, setActiveItemId] = useState(serviceItems[1]!.id);
+  // The item open in the centre panel. Another service may not contain the
+  // remembered one, so fall back to the first item of this service.
+  const [selectedItemId, setActiveItemId] = useState(serviceItems[1]!.id);
+  const activeItemId = items.some((item) => item.id === selectedItemId)
+    ? selectedItemId
+    : (items[0]?.id ?? "");
   const [tab, setTab] = useState<TabId | null>(null);
   const [presenting, setPresenting] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -153,16 +167,56 @@ function Index() {
   };
 
   const handleResetPlan = useCallback(() => {
+    const isExample = service.id === DEFAULT_SERVICE_ID;
     const ok = window.confirm(
-      "Reset the service plan to the default? Songs you've added will be removed from the plan (but stay in your library).",
+      isExample
+        ? `Reset "${service.name}" to the example plan? Songs you've added will be removed from the plan (but stay in your library).`
+        : `Empty "${service.name}"? Everything will be removed from this plan (songs stay in your library).`,
     );
     if (!ok) return;
     resetPlan();
-    const first = serviceItems[1]!;
-    setActiveItemId(first.id);
-    setCurrentSlideId(first.slides[0]!.id);
-    toast.success("Service plan reset to default");
-  }, [resetPlan]);
+    const first = isExample ? serviceItems[1]! : null;
+    setActiveItemId(first?.id ?? "");
+    setCurrentSlideId(first?.slides[0]?.id ?? NO_SLIDE);
+    toast.success(isExample ? "Service plan reset to the example" : "Service plan emptied");
+  }, [resetPlan, service.id, service.name]);
+
+  // Changing service changes what the projector shows, so ask first while live.
+  const confirmScreenChange = (message: string) =>
+    !(live && current) || window.confirm(`${message} The screen is live and will change.`);
+
+  const handleSwitchService = (id: string) => {
+    const target = services.find((s) => s.id === id);
+    if (!target || id === service.id) return;
+    if (!confirmScreenChange(`Switch to "${target.name}"?`)) return;
+    void switchService(id);
+  };
+
+  const handleCreateService = (name: string, copyCurrent: boolean) => {
+    if (!confirmScreenChange(`Start "${name.trim()}"?`)) return;
+    void createService(name, copyCurrent ? items : []).then((created) => {
+      if (created) toast.success(`Switched to "${created.name}"`);
+    });
+  };
+
+  const handleRenameService = (name: string) => {
+    void renameActiveService(name).then((renamed) => {
+      if (renamed) toast.success(`Renamed to "${renamed}"`);
+    });
+  };
+
+  const handleDeleteService = () => {
+    const doomed = service;
+    if (services.length < 2) return;
+    const ok = window.confirm(
+      `Delete "${doomed.name}" and its plan? This can't be undone. Songs stay in your library.`,
+    );
+    if (!ok) return;
+    if (!confirmScreenChange("Its plan is on screen.")) return;
+    void deleteService(doomed.id).then((deleted) => {
+      if (deleted) toast.success(`Deleted "${doomed.name}"`);
+    });
+  };
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background stage-wash">
@@ -186,6 +240,16 @@ function Index() {
           onMoveItem={handleMoveItem}
           onRemoveItem={handleRemoveItem}
           onAddSong={handleAddSong}
+          serviceSwitcher={
+            <ServiceSwitcher
+              services={services}
+              active={service}
+              onSwitch={handleSwitchService}
+              onCreate={handleCreateService}
+              onRename={handleRenameService}
+              onDelete={handleDeleteService}
+            />
+          }
           libraryOpen={libraryOpen}
           onLibraryOpenChange={setLibraryOpen}
         />

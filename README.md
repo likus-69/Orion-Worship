@@ -223,6 +223,8 @@ bun run test:e2e     # Playwright smoke tests (browser + desktop app)
 
 The application is built around a single presentation workspace:
 
+- Pick the service at the top of the **left panel** (or make a **new** one,
+  **copy** last week's, rename or delete it). Each service has its own plan.
 - Select a service item from the **left panel** (or add a song from the
   Library dialog).
 - Navigate slides in the **center panel**.
@@ -241,6 +243,7 @@ live.
 Implemented and working:
 
 - Three-panel workspace with live preview
+- Several named services (new, copy, rename, delete, switch) with their own plans
 - Service plan, song library and media saved as files in `Documents\Orion Worship`, with backup and restore
 - Cross-tab sync
 - Windows desktop app (Electron) with an installer built on GitHub
@@ -251,7 +254,6 @@ On the roadmap:
 
 - A real Bible (several versions), a slide editor, and video/image media.
 - Stage display and phone remote control.
-- Per-service save/load (multiple named services, not just the current plan).
 - Scripture library import (paste a passage reference and auto-split into
   slides).
 - Sermon notes editor with outline → slides.

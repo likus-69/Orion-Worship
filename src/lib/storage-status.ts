@@ -30,7 +30,13 @@ const LABELS: Record<string, string> = {
   "user-songs": "songs",
   "user-media": "media",
   "presentation-state": "current slide",
+  "service-index": "list of services",
 };
+
+function labelFor(name: string): string {
+  if (LABELS[name]) return LABELS[name];
+  return name.startsWith("service-plan-") ? "service plan" : name;
+}
 
 const EMPTY: StorageProblem[] = [];
 let problems = new Map<string, StorageProblem>();
@@ -45,7 +51,7 @@ function publish(next: Map<string, StorageProblem>): void {
 
 export function reportProblem(problem: Omit<StorageProblem, "id" | "label">): void {
   const id = `${problem.kind}:${problem.name}`;
-  const label = LABELS[problem.name] ?? problem.name;
+  const label = labelFor(problem.name);
   publish(new Map(problems).set(id, { ...problem, id, label }));
 }
 

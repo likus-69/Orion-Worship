@@ -140,3 +140,106 @@ test("data is saved as files, survives a restart, and can be backed up and resto
   expect(await libraryHas(page, "Second Song")).toBe(false);
   await app.close();
 });
+
+test.setTimeout(120000);
+test("several named services: create, copy, switch, rename, delete, and keep them after a restart", async () => {
+  const { dataRoot, start } = launch();
+  const indexFile = join(dataRoot, "data", "service-index.json");
+  const readIndex = () => JSON.parse(readFileSync(indexFile, "utf8"));
+
+  let app = await start();
+  let page = await app.firstWindow();
+  page.on("dialog", (dialog) => void dialog.accept());
+  const switcher = () => page.getByTitle("Switch service");
+  const planItems = () => page.getByRole("list", { name: "Service plan" }).getByRole("listitem");
+  const chooseFromMenu = async (name: RegExp | string, role: "menuitem" | "menuitemradio") => {
+    // Wait out the previous menu's closing animation, then open it.
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await switcher().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.getByRole(role, { name }).click();
+  };
+  const nameService = async (name: string) => {
+    await page.fill("#service-name", name);
+    await page.keyboard.press("Enter");
+  };
+
+  await expect(page.getByRole("button", { name: "Present", exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(switcher()).toContainText("Sunday service");
+  await expect.poll(() => planItems().count()).toBeGreaterThan(1);
+  const exampleCount = await planItems().count();
+
+  // A new service starts empty; songs added to it stay in it.
+  await chooseFromMenu(/new service/i, "menuitem");
+  await nameService("Youth night");
+  await expect(switcher()).toContainText("Youth night");
+  await expect(page.getByText("This service is empty")).toBeVisible();
+  await expect(planItems()).toHaveCount(0);
+
+  await page
+    .getByRole("button", { name: /library/i })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /new song/i })
+    .first()
+    .click();
+  await page.fill("#song-title", "Youth Song");
+  await page.fill("#song-author", "Me");
+  await page.fill("#song-lyrics", "Verse 1:\nHello youth");
+  await page.getByRole("button", { name: /create song/i }).click();
+  await page
+    .getByRole("button", { name: /add to service/i })
+    .first()
+    .click();
+  await closeDialogs(page);
+  await expect(planItems()).toHaveCount(1);
+
+  // The first service is untouched.
+  await chooseFromMenu("Sunday service", "menuitemradio");
+  await expect(switcher()).toContainText("Sunday service");
+  await expect(planItems()).toHaveCount(exampleCount);
+
+  // Copy it, and rename the copy.
+  await chooseFromMenu(/copy this service/i, "menuitem");
+  await expect(page.locator("#service-name")).toHaveValue("Copy of Sunday service");
+  await nameService("Copy of Sunday service");
+  await expect(switcher()).toContainText("Copy of Sunday service");
+  await expect(planItems()).toHaveCount(exampleCount);
+  await chooseFromMenu(/rename/i, "menuitem");
+  await nameService("Sunday 4 Jan");
+  await expect(switcher()).toContainText("Sunday 4 Jan");
+
+  // Each service is its own file, and the list is saved.
+  await expect.poll(() => readIndex().services.length).toBe(3);
+  const youth = readIndex().services.find((s: { name: string }) => s.name === "Youth night");
+  const youthFile = join(dataRoot, "data", `service-plan-${youth.id}.json`);
+  await expect.poll(() => existsSync(youthFile)).toBe(true);
+  expect(readFileSync(youthFile, "utf8")).toContain("Youth Song");
+  // The copy has its own file too (the example plan itself is only saved once edited).
+  const copy = readIndex().services.find((s: { name: string }) => s.name === "Sunday 4 Jan");
+  expect(existsSync(join(dataRoot, "data", `service-plan-${copy.id}.json`))).toBe(true);
+
+  // Close and reopen: the same service is active and nothing is lost.
+  await app.close();
+  app = await start();
+  page = await app.firstWindow();
+  page.on("dialog", (dialog) => void dialog.accept());
+  await expect(page.getByRole("button", { name: "Present", exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(switcher()).toContainText("Sunday 4 Jan");
+  await expect(planItems()).toHaveCount(exampleCount);
+  await chooseFromMenu("Youth night", "menuitemradio");
+  await expect(planItems()).toHaveCount(1);
+
+  // Deleting removes the service and its file.
+  await chooseFromMenu(/delete this service/i, "menuitem");
+  await expect(switcher()).not.toContainText("Youth night");
+  await expect.poll(() => readIndex().services.length).toBe(2);
+  await expect.poll(() => existsSync(youthFile)).toBe(false);
+  await expect(planItems()).toHaveCount(exampleCount);
+  await app.close();
+});

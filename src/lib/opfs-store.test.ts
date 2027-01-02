@@ -64,6 +64,19 @@ describe("createOPFSStore", () => {
     unsub();
   });
 
+  it("ensureLoaded() resolves with the current value, not the first loaded one", async () => {
+    mockedLoadJSON.mockResolvedValue(["first"]);
+    const store = createOPFSStore<string[]>({
+      name: "test-current",
+      storageEventKey: "orion-worship:test:v1",
+      fallback: [],
+    });
+    expect(await store.ensureLoaded()).toEqual(["first"]);
+    store.set(["second"]);
+    expect(await store.ensureLoaded()).toEqual(["second"]);
+    expect(mockedLoadJSON).toHaveBeenCalledTimes(1);
+  });
+
   it("set() accepts a value, persists, and notifies listeners", async () => {
     mockedLoadJSON.mockResolvedValue([]);
 

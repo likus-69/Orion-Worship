@@ -55,7 +55,7 @@ export function useSongLibrary() {
     const updated = buildSongFromInput(input, id);
     userSongsStore.set((prev) => prev.map((s) => (s.id === id ? updated : s)));
     // The service plan keeps its own copy of each song's slides, so refresh it.
-    applySongEditToPlan(updated);
+    void applySongEditToPlan(updated);
   }, []);
 
   const deleteUserSong = React.useCallback((id: string) => {
