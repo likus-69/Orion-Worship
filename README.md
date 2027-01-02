@@ -31,6 +31,13 @@ slide navigation, media selection, and live display controls.
 - **Scripture, lyrics, and sermon content** — first-class slide kinds
   (`title`, `lyrics`, `scripture`, `sermon`, `blank`) with attribution
   support (e.g. verse references, hymn authorship).
+- **Bible** — the toolbar's Scripture button opens a full Bible that works
+  offline: type a reference ("jn 3:16-18", "Ps 23", "1 cor 13:4-7") or pick a
+  book, chapter and verses, choose a version, and add it to the service as
+  slides. Bundled versions (all public domain): KJV, BSB, NHEB, ASV. The texts
+  come from the scrollmapper/bible_databases collection via
+  `scripts/build-bibles.mjs` and live in `public/bibles/`. The KJV is public
+  domain everywhere except the UK, where the Crown holds a letters patent.
 - **Media selection** — pick a background (stage wash, golden hour, deep
   indigo, linen paper, etc., bundled as SVG) and it is drawn behind every slide
   in the workspace, the full-screen overlay and the `/present` window. Click it
@@ -252,10 +259,9 @@ Implemented and working:
 
 On the roadmap:
 
-- A real Bible (several versions), a slide editor, and video/image media.
+- A slide editor, templates, CCLI on output, and video/image media.
+- More Bible translations (e.g. Luganda, Swahili) once a licensed source is found.
 - Stage display and phone remote control.
-- Scripture library import (paste a passage reference and auto-split into
-  slides).
 - Sermon notes editor with outline → slides.
 - Stage monitor view (different layout from the congregation-facing output).
 

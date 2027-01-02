@@ -8,9 +8,10 @@ import { OutputPanel } from "@/components/outputpanel";
 import { PresentOverlay } from "@/components/presentoverlay";
 import { StorageBanner } from "@/components/storage-banner";
 import { DataDialog } from "@/components/DataDialog";
+import { ScriptureDialog } from "@/components/ScriptureDialog";
 import { ServiceSwitcher } from "@/components/ServiceSwitcher";
 import { Toolbar, type TabId } from "@/components/toolbar";
-import { serviceItems } from "@/lib/service-data";
+import { serviceItems, type ServiceItem } from "@/lib/service-data";
 import { DEFAULT_SERVICE_ID } from "@/lib/services";
 import {
   moveItem,
@@ -72,6 +73,7 @@ function Index() {
   const [presenting, setPresenting] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [dataOpen, setDataOpen] = useState(false);
+  const [scriptureOpen, setScriptureOpen] = useState(false);
 
   // Derive the flat slide list from state so the operator's added songs are
   // immediately navigable in the center + output panels.
@@ -123,21 +125,22 @@ function Index() {
 
   // Adding a song never changes what's on screen. It opens in the center panel,
   // ready for the operator to click a slide.
-  const handleAddSong = (song: Song) => {
-    const item = songToServiceItem(song);
+  const handleAddItem = (item: ServiceItem) => {
     setActiveItemId(item.id);
     if (items.some((existing) => existing.id === item.id)) {
-      toast.info(`"${song.title}" is already in the service plan`);
+      toast.info(`"${item.title}" is already in the service plan`);
       return;
     }
     // Pin the output first, so an outdated saved id can't match a new slide.
     const onScreen = current?.id ?? NO_SLIDE;
     if (currentSlideId !== onScreen) setCurrentSlideId(onScreen);
     setItems((prev) => [...prev, item]);
-    toast.success(`Added "${song.title}" to the service plan`, {
+    toast.success(`Added "${item.title}" to the service plan`, {
       description: "Click a slide to put it on screen.",
     });
   };
+
+  const handleAddSong = (song: Song) => handleAddItem(songToServiceItem(song));
 
   const handleMoveItem = useCallback(
     (id: string, delta: -1 | 1) => setItems((prev) => moveItem(prev, id, delta)),
@@ -227,10 +230,16 @@ function Index() {
         onPresent={() => setPresenting(true)}
         onResetPlan={handleResetPlan}
         onOpenLibrary={() => setLibraryOpen(true)}
+        onOpenScripture={() => setScriptureOpen(true)}
         onOpenData={() => setDataOpen(true)}
         live={live}
       />
       <DataDialog open={dataOpen} onOpenChange={setDataOpen} />
+      <ScriptureDialog
+        open={scriptureOpen}
+        onOpenChange={setScriptureOpen}
+        onAddItem={handleAddItem}
+      />
 
       <div className="flex min-h-0 flex-1">
         <LeftPanel

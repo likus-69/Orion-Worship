@@ -243,3 +243,67 @@ test("several named services: create, copy, switch, rename, delete, and keep the
   await expect(planItems()).toHaveCount(exampleCount);
   await app.close();
 });
+
+test.setTimeout(90000);
+test("scripture: find a passage, pick verses, add it to the service, and show it", async () => {
+  const { start } = launch();
+  const app = await start();
+  const page = await app.firstWindow();
+  await expect(page.getByRole("button", { name: "Present", exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  const reference = page.getByLabel("Reference");
+
+  await page.getByRole("button", { name: "Scripture", exact: true }).click();
+  await expect(reference).toBeVisible();
+  // Typing a reference opens the chapter and marks the verses.
+  await reference.fill("jn 3:16-18");
+  const verses = page.getByRole("list", { name: "Verses" });
+  await expect(
+    verses.getByRole("button", { name: /^16 For God so loved the world/ }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(verses.getByRole("button", { name: /^15 / })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(page.getByRole("dialog")).toContainText(/3 verses\s+·\s+[12] slides?/);
+
+  // Clicking verses changes the reference: one click picks, a second extends.
+  await verses.getByRole("button", { name: /^14 / }).click();
+  await verses.getByRole("button", { name: /^15 / }).click();
+  await expect(reference).toHaveValue("John 3:14–15");
+
+  // Another version and a different book.
+  await page.getByLabel("Bible version").selectOption("BSB");
+  await reference.fill("Psalm 23");
+  await expect(page.getByRole("dialog")).toContainText(/6 verses\s+·\s+[23] slides/);
+  await reference.fill("1 cor 13:4-7");
+  await expect(verses.getByRole("button", { name: /^4 / })).toHaveAttribute("aria-pressed", "true");
+
+  // A bad reference is explained and doesn't break the dialog.
+  await reference.fill("Zzz 3");
+  await expect(page.getByRole("status")).toContainText("No book with that name");
+
+  // Add it to the service.
+  await page.getByLabel("Bible version").selectOption("KJV");
+  await reference.fill("John 3:16-18");
+  await page.getByRole("button", { name: "Add to service" }).click();
+  const plan = page.getByRole("list", { name: "Service plan" });
+  await expect(plan.getByRole("button", { name: /^\d+ John 3:16–18/ })).toBeVisible();
+  await expect(page.getByText('Added "John 3:16–18" to the service plan')).toBeVisible();
+
+  // Open it and put its slide on the projector.
+  await plan.getByRole("button", { name: /^\d+ John 3:16–18/ }).click();
+  await page.getByRole("button", { name: /present window/i }).click();
+  await expect.poll(() => app.windows().length).toBe(2);
+  await page
+    .getByText(/For God so loved the world/)
+    .first()
+    .click();
+  const output = app.windows().find((window) => window.url().endsWith("/present"))!;
+  await expect(output.locator("body")).toContainText("For God so loved the world", {
+    timeout: 10000,
+  });
+  await expect(output.locator("body")).toContainText("John 3:16–17 · KJV");
+  await app.close();
+});

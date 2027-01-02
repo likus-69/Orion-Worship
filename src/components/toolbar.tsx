@@ -3,6 +3,7 @@ import {
   LayoutTemplate,
   CircleHelp,
   HardDrive,
+  BookOpen,
   Play,
   RotateCcw,
   Music2,
@@ -26,6 +27,8 @@ type Props = {
   onResetPlan?: () => void;
   /** Open the Song Library dialog. */
   onOpenLibrary?: () => void;
+  /** Open the Scripture dialog. */
+  onOpenScripture?: () => void;
   /** Open the Data dialog (backup, restore, data folder). */
   onOpenData?: () => void;
   live: boolean;
@@ -37,6 +40,7 @@ export function Toolbar({
   onPresent,
   onResetPlan,
   onOpenLibrary,
+  onOpenScripture,
   onOpenData,
   live,
 }: Props) {
@@ -88,6 +92,17 @@ export function Toolbar({
         >
           <Music2 className="size-4" />
           <span className="hidden xl:inline">Library</span>
+        </button>
+      )}
+
+      {onOpenScripture && (
+        <button
+          onClick={onOpenScripture}
+          title="Scripture: find a Bible passage"
+          className="inline-flex items-center gap-1.5 rounded px-2 py-1.5 text-[12px] text-muted-foreground transition-colors hover:bg-panel-raised/60 hover:text-foreground"
+        >
+          <BookOpen className="size-4" />
+          <span className="hidden xl:inline">Scripture</span>
         </button>
       )}
 
